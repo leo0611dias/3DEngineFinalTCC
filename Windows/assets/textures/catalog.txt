@@ -1,0 +1,3 @@
+# BMP textures available in the editor Assets section.
+checker.bmp
+uv_grid.bmp

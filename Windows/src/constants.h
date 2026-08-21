@@ -1,0 +1,34 @@
+#ifndef CONSTANTS_H
+#define CONSTANTS_H
+
+#define FALSE 0
+#define TRUE 1
+
+#define WINDOW_WIDTH 800
+#define WINDOW_HEIGHT 600
+
+#define FPS 30
+#define FRAME_TARGET_TIME (1000 / FPS)
+
+typedef enum renderMode {
+    RENDER_MODE_SHADED = 0,
+    RENDER_MODE_UNLIT,
+    RENDER_MODE_WIREFRAME,
+    RENDER_MODE_VERTICES,
+    RENDER_MODE_COUNT
+} RenderMode;
+
+typedef enum sceneDemoMode {
+    SCENE_DEMO_MESH = 0,
+    SCENE_DEMO_HIERARCHY,
+    SCENE_DEMO_EDITOR,
+    SCENE_DEMO_HUMANOID,
+    SCENE_DEMO_ARM,
+    SCENE_DEMO_EXCAVATOR,
+    SCENE_DEMO_TURBINE,
+    SCENE_DEMO_PLANETARY,
+    SCENE_DEMO_FERRIS_WHEEL,
+    SCENE_DEMO_ROBOT_HAND
+} SceneDemoMode;
+
+#endif

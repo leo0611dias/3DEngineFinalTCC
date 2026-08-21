@@ -1,0 +1,70 @@
+# Prerequisites
+*.d
+
+# Object files
+*.o
+*.ko
+*.obj
+*.elf
+
+# Linker output
+*.ilk
+*.map
+*.exp
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Libraries
+*.lib
+*.a
+*.la
+*.lo
+
+# Shared objects (inc. Windows DLLs)
+*.dll
+*.so
+*.so.*
+*.dylib
+
+# Executables
+*.out
+*.app
+*.i*86
+*.x86_64
+*.hex
+
+# Debug files
+*.dSYM/
+*.su
+*.idb
+*.pdb
+
+# Kernel Module Compile Results
+*.mod*
+*.cmd
+.tmp_versions/
+modules.order
+Module.symvers
+Mkfile.old
+dkms.conf
+
+# Project-generated build output
+Windows/*.exe
+Linux/engine3d
+Windows/NUL
+Linux/NUL
+
+# Runtime captures, logs and temporary validation folders
+Windows/engine_capture_*.bmp
+Linux/engine_capture_*.bmp
+*.log
+.build-*/
+.video-*/
+
+# Local editor and OS noise
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
