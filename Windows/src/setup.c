@@ -24,7 +24,7 @@ static ComponentNode* BuildProceduralScene(SceneDemoMode sceneMode) {
     const SceneDescriptor* descriptor = FindSceneDescriptorByMode(sceneMode);
     if(descriptor == NULL || descriptor->build == NULL) {
         fprintf(stderr, "ERROR, scene mode is not procedural: %d\n", (int)sceneMode);
-        exit(EXIT_FAILURE);
+        return NULL;
     }
 
     return descriptor->build();
@@ -111,32 +111,38 @@ static void AddHierarchyDemoChild(
     }
 }
 
-static void BuildMeshScene(const char* meshPath, int showHierarchyExample) {
-    my_mesh = ImportMesh(meshPath);
-    GenerateBoxUVs(my_mesh);
-    my_obj = CreateObj3D(my_mesh);
-    if(my_obj == NULL) {
+static ComponentNode* BuildMeshScene(const char* meshPath, int showHierarchyExample) {
+    Mesh* mesh = ImportMesh(meshPath);
+    if(mesh == NULL) {
+        return NULL;
+    }
+
+    GenerateBoxUVs(mesh);
+    Obj3D* object = CreateObj3D(mesh);
+    if(object == NULL) {
+        DestroyMesh(mesh);
         fprintf(stderr, "ERROR, the object was not allocated\n");
-        exit(EXIT_FAILURE);
+        return NULL;
     }
 
-    my_scene_root = CreateComponentNode(my_obj);
-    if(my_scene_root == NULL) {
-        DestroyObj3D(my_obj);
+    ComponentNode* root = CreateComponentNode(object);
+    if(root == NULL) {
+        DestroyObj3D(object);
         fprintf(stderr, "ERROR, the component hierarchy was not allocated\n");
-        exit(EXIT_FAILURE);
+        return NULL;
     }
 
-    SetComponentName(my_scene_root, "loaded_mesh");
-    my_scene_root->transform.position.z = 5.0F;
-    ApplyKnownMeshOrientation(meshPath, my_scene_root);
+    SetComponentName(root, "loaded_mesh");
+    root->transform.position.z = 5.0F;
+    ApplyKnownMeshOrientation(meshPath != NULL ? meshPath : "monkey.stl", root);
 
     if(showHierarchyExample) {
-        AddHierarchyDemoChild(my_scene_root, my_mesh, "left_clone", -1.75F);
-        AddHierarchyDemoChild(my_scene_root, my_mesh, "right_clone", 1.75F);
+        AddHierarchyDemoChild(root, mesh, "left_clone", -1.75F);
+        AddHierarchyDemoChild(root, mesh, "right_clone", 1.75F);
     }
 
-    StoreComponentTreeBindPose(my_scene_root);
+    StoreComponentTreeBindPose(root);
+    return root;
 }
 
 static void InitializeSharedVectors(void) {
@@ -158,19 +164,22 @@ static void ConfigurePerspectiveProjection(void) {
     projectionMatrix.m[3][2] = 1.0F;
 }
 
-void setup(const char* meshPath, SceneDemoMode sceneMode) {
+int setup(const char* meshPath, SceneDemoMode sceneMode) {
     InitializeSharedVectors();
     ConfigurePerspectiveProjection();
 
     if(IsProceduralScene(sceneMode)) {
-        my_mesh = NULL;
-        my_obj = NULL;
         my_scene_root = BuildProceduralScene(sceneMode);
     } else {
-        BuildMeshScene(meshPath, sceneMode == SCENE_DEMO_HIERARCHY);
+        my_scene_root = BuildMeshScene(meshPath, sceneMode == SCENE_DEMO_HIERARCHY);
+    }
+
+    if(my_scene_root == NULL) {
+        return FALSE;
     }
 
     if(!AddDefaultSceneLight(my_scene_root)) {
         fprintf(stderr, "WARNING, default scene light was not allocated\n");
     }
+    return TRUE;
 }

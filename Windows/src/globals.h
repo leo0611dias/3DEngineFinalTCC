@@ -12,8 +12,6 @@ extern SDL_Renderer* my_renderer;
 
 extern int game_is_running;
 
-extern Mesh* my_mesh;
-extern Obj3D* my_obj;
 extern ComponentNode* my_scene_root;
 extern SceneDemoMode sceneDemoMode;
 extern float sceneElapsedTime;
@@ -34,20 +32,24 @@ extern float inputMoveZ;
 extern float inputRotateX;
 extern float inputRotateY;
 extern float inputRotateZ;
-extern int debugKey1;
-extern int debugKey2;
-extern int debugKey3;
-extern int debugKey4;
-extern int debugHierarchy;
+
+/* Debug toggles (keys 1-7). */
+extern int showNormals;
+extern int showTriangleCenters;
+extern int showWireframeOverlay;
+extern int useFlatShading;
+extern int showHierarchyLinks;
+extern int showMotionPanel;
 extern RenderMode renderMode;
 extern int requestScreenshot;
 extern int autoScreenshotDelayMs;
 extern int autoScreenshotTaken;
 extern int autoExitDelayMs;
 
-extern int slider1;
-extern int slider2;
-extern int slider3;
+/* Render tuning axes (-1, 0 or 1) driven by Z/X, C/V and B/N. */
+extern int specularAmountInput;
+extern int specularThresholdInput;
+extern int shadowLiftInput;
 
 extern float renderSpecAmount;
 extern float renderSpecLowLimit;

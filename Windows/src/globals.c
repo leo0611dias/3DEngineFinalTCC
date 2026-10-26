@@ -10,8 +10,6 @@ SDL_Renderer* my_renderer = NULL;
 
 int game_is_running = FALSE;
 
-Mesh* my_mesh = NULL;
-Obj3D* my_obj = NULL;
 ComponentNode* my_scene_root = NULL;
 SceneDemoMode sceneDemoMode = SCENE_DEMO_MESH;
 float sceneElapsedTime = 0.0F;
@@ -32,11 +30,12 @@ float inputRotateX = 0.0F;
 float inputRotateY = 0.0F;
 float inputRotateZ = 0.0F;
 
-int debugKey1 = -1;
-int debugKey2 = -1;
-int debugKey3 = -1;
-int debugKey4 = -1;
-int debugHierarchy = -1;
+int showNormals = FALSE;
+int showTriangleCenters = FALSE;
+int showWireframeOverlay = FALSE;
+int useFlatShading = FALSE;
+int showHierarchyLinks = FALSE;
+int showMotionPanel = FALSE;
 RenderMode renderMode = RENDER_MODE_SHADED;
 
 int requestScreenshot = FALSE;
@@ -44,9 +43,9 @@ int autoScreenshotDelayMs = -1;
 int autoScreenshotTaken = FALSE;
 int autoExitDelayMs = -1;
 
-int slider1 = 0;
-int slider2 = 0;
-int slider3 = 0;
+int specularAmountInput = 0;
+int specularThresholdInput = 0;
+int shadowLiftInput = 0;
 
 float renderSpecAmount = 0.0F;
 float renderSpecLowLimit = 0.0F;

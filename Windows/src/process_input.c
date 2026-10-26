@@ -38,22 +38,22 @@ static void HandleKeyDown(SDL_Keycode key, SDL_Keymod modifiers, int isRepeated)
             break;
         case SDLK_1:
             if(!isRepeated) {
-                debugKey1 *= -1;
+                showNormals = !showNormals;
             }
             break;
         case SDLK_2:
             if(!isRepeated) {
-                debugKey2 *= -1;
+                showTriangleCenters = !showTriangleCenters;
             }
             break;
         case SDLK_3:
             if(!isRepeated) {
-                debugKey3 *= -1;
+                showWireframeOverlay = !showWireframeOverlay;
             }
             break;
         case SDLK_4:
             if(!isRepeated) {
-                debugKey4 *= -1;
+                useFlatShading = !useFlatShading;
             }
             break;
         case SDLK_5:
@@ -63,7 +63,12 @@ static void HandleKeyDown(SDL_Keycode key, SDL_Keymod modifiers, int isRepeated)
             break;
         case SDLK_6:
             if(!isRepeated) {
-                debugHierarchy *= -1;
+                showHierarchyLinks = !showHierarchyLinks;
+            }
+            break;
+        case SDLK_7:
+            if(!isRepeated) {
+                showMotionPanel = !showMotionPanel;
             }
             break;
         case SDLK_p:
@@ -94,9 +99,9 @@ static void UpdateContinuousInput(void) {
     inputRotateX = KeyboardAxis(keyboard, SDL_SCANCODE_W, SDL_SCANCODE_S);
     inputRotateY = KeyboardAxis(keyboard, SDL_SCANCODE_D, SDL_SCANCODE_A);
     inputRotateZ = 0.0F;
-    slider1 = (int)KeyboardAxis(keyboard, SDL_SCANCODE_Z, SDL_SCANCODE_X);
-    slider2 = (int)KeyboardAxis(keyboard, SDL_SCANCODE_C, SDL_SCANCODE_V);
-    slider3 = (int)KeyboardAxis(keyboard, SDL_SCANCODE_B, SDL_SCANCODE_N);
+    specularAmountInput = (int)KeyboardAxis(keyboard, SDL_SCANCODE_Z, SDL_SCANCODE_X);
+    specularThresholdInput = (int)KeyboardAxis(keyboard, SDL_SCANCODE_C, SDL_SCANCODE_V);
+    shadowLiftInput = (int)KeyboardAxis(keyboard, SDL_SCANCODE_B, SDL_SCANCODE_N);
 }
 
 void process_input(void) {

@@ -134,12 +134,12 @@ static void CollectLight(ComponentNode* node, void* userData) {
     runtime->intensity = Clamp(node->light.intensity, 0.0F, 20.0F);
     runtime->range = Clamp(node->light.range, 0.1F, 100.0F);
 
-    Matrix4 worldMatrix = GetTransformWorldMatrix(&node->transform);
-    runtime->direction = TransformDirection(node->light.direction, worldMatrix);
-    Vector4 worldPosition = GetTransformWorldPosition(&node->transform);
+    runtime->direction = TransformDirection(node->light.direction, node->transform.worldMatrix);
+    Vector4 worldPosition = GetComponentWorldPosition(node);
     runtime->position = (Vector3){worldPosition.x, worldPosition.y, worldPosition.z};
 }
 
+/* Must run after UpdateComponentWorldMatrices so the cached world matrices are current. */
 void SceneLightingBeginFrame(ComponentNode* root) {
     activeLightCount = 0;
     TraverseComponentTree(root, CollectLight, NULL);
@@ -205,31 +205,19 @@ static void EvaluateVertexLighting(Vector4 worldVertex, Vector3* diffuse, Vector
     specular->z = Clamp(specular->z, 0.0F, 2.0F);
 }
 
+/* Lights only the triangles that survived culling (Gouraud: per vertex, interpolated later). */
 void SceneLightingApply(Obj3D* object) {
     if(object == NULL) {
         return;
     }
 
-    for(int triangleIndex = 0; triangleIndex < object->triangleCount; triangleIndex++) {
+    for(int visibleIndex = 0; visibleIndex < object->visibleTriangleCount; visibleIndex++) {
+        Triangle* triangle = &object->meshView->triangle[object->visibleTriangles[visibleIndex]];
         for(int vertexIndex = 0; vertexIndex < 3; vertexIndex++) {
-            Vector3 diffuse;
-            Vector3 specular;
-            EvaluateVertexLighting(
-                object->meshBufferOut->triangle[triangleIndex].vertex[vertexIndex],
-                &diffuse,
-                &specular
-            );
-            Vector4* projected = &object->meshProjected->triangle[triangleIndex].vertex[vertexIndex];
-            projected->diffuseLight = diffuse;
-            projected->specularLight = specular;
-            projected->shadeColor = (diffuse.x + diffuse.y + diffuse.z) / 3.0F;
-            projected->specularColor = (specular.x + specular.y + specular.z) / 3.0F;
+            Vector4* vertex = &triangle->vertex[vertexIndex];
+            EvaluateVertexLighting(*vertex, &vertex->diffuseLight, &vertex->specularLight);
         }
     }
-}
-
-int SceneLightingGetActiveCount(void) {
-    return activeLightCount;
 }
 
 const char* GetLightTypeName(LightType type) {

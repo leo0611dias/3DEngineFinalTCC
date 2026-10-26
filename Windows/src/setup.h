@@ -3,6 +3,6 @@
 
 #include "./constants.h"
 
-void setup(const char* meshPath, SceneDemoMode sceneMode);
+int setup(const char* meshPath, SceneDemoMode sceneMode);
 
 #endif

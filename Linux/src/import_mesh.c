@@ -12,18 +12,19 @@
 #include "./abstract_data_types.h"
 #include "./geometry_operations.h"
 
-#define DEFAULT_MESH_PATH "./assets/STLoutput.txt"
+#define DEFAULT_MESH_PATH "./assets/monkey.stl"
 #define LINE_BUFFER_SIZE 512
 #define VERTEX_EPSILON 0.0001f
 #define MESH_FORMAT_NUMERIC 0
 #define MESH_FORMAT_ASCII_STL 1
 #define MESH_FORMAT_BINARY_STL 2
+/* Faces more than 80 degrees apart keep a hard edge (cos 80 = 0.17); cube edges are 90. */
+#define SMOOTHING_ANGLE_COSINE 0.17F
 
 typedef struct vertexNormalGroup {
     float x;
     float y;
     float z;
-    Vector3 normalSum;
     int64_t cellX;
     int64_t cellY;
     int64_t cellZ;
@@ -487,25 +488,67 @@ static void BuildSmoothVertexNormals(Mesh* mesh) {
                 bucketHeads[bucket] = groupIndex;
             }
 
-            groups[groupIndex].normalSum.x += mesh->triangle[i].normal.x;
-            groups[groupIndex].normalSum.y += mesh->triangle[i].normal.y;
-            groups[groupIndex].normalSum.z += mesh->triangle[i].normal.z;
             vertexGroups[vertexIndex++] = groupIndex;
         }
     }
+    free(bucketHeads);
+    free(groups);
 
-    vertexIndex = 0;
-    for(int i = 0; i < mesh->triangleCount; i++) {
-        for(int j = 0; j < 3; j++) {
-            size_t groupIndex = vertexGroups[vertexIndex++];
-            mesh->triangle[i].vertex[j].normal = NormalizeVector3(groups[groupIndex].normalSum);
+    /* List the corners of every position group (counting sort by group index). */
+    size_t* groupStart = calloc(groupCount + 1, sizeof(size_t));
+    size_t* fillCursor = malloc(groupCount * sizeof(size_t));
+    size_t* groupCorners = malloc(vertexCount * sizeof(size_t));
+    if(groupStart == NULL || fillCursor == NULL || groupCorners == NULL) {
+        fprintf(stderr, "WARNING, smoothing groups were not allocated; using flat normals\n");
+        free(groupStart);
+        free(fillCursor);
+        free(groupCorners);
+        free(vertexGroups);
+        ApplyFlatVertexNormals(mesh);
+        return;
+    }
+
+    for(size_t corner = 0; corner < vertexCount; corner++) {
+        groupStart[vertexGroups[corner] + 1]++;
+    }
+    for(size_t group = 0; group < groupCount; group++) {
+        groupStart[group + 1] += groupStart[group];
+    }
+    memcpy(fillCursor, groupStart, groupCount * sizeof(size_t));
+    for(size_t corner = 0; corner < vertexCount; corner++) {
+        groupCorners[fillCursor[vertexGroups[corner]]++] = corner;
+    }
+    free(fillCursor);
+
+    /*
+     * Each corner averages only the faces of its position group whose normal is within
+     * the smoothing angle of its own face: curved surfaces stay smooth, cube edges stay hard.
+     */
+    for(size_t corner = 0; corner < vertexCount; corner++) {
+        const Vector4* ownNormal = &mesh->triangle[corner / 3].normal;
+        size_t group = vertexGroups[corner];
+        Vector3 normalSum = {0.0F, 0.0F, 0.0F};
+
+        for(size_t member = groupStart[group]; member < groupStart[group + 1]; member++) {
+            const Vector4* otherNormal = &mesh->triangle[groupCorners[member] / 3].normal;
+            float cosine =
+                ownNormal->x * otherNormal->x +
+                ownNormal->y * otherNormal->y +
+                ownNormal->z * otherNormal->z;
+            if(cosine >= SMOOTHING_ANGLE_COSINE) {
+                normalSum.x += otherNormal->x;
+                normalSum.y += otherNormal->y;
+                normalSum.z += otherNormal->z;
+            }
         }
+
+        mesh->triangle[corner / 3].vertex[corner % 3].normal = NormalizeVector3(normalSum);
     }
 
     fprintf(stderr, "Spatial normal groups: %zu for %zu vertices\n", groupCount, vertexCount);
-    free(bucketHeads);
+    free(groupStart);
+    free(groupCorners);
     free(vertexGroups);
-    free(groups);
 }
 
 Mesh* ImportMesh(const char* filePath) {
@@ -514,7 +557,7 @@ Mesh* ImportMesh(const char* filePath) {
 
     if(file == NULL) {
         fprintf(stderr, "ERROR, the file was not opened: %s\n", path);
-        exit(-1);
+        return NULL;
     }
 
     int triangleCount = 0;
@@ -522,14 +565,14 @@ Mesh* ImportMesh(const char* filePath) {
     if(triangleCount <= 0) {
         fprintf(stderr, "ERROR, no triangles were found in: %s\n", path);
         fclose(file);
-        exit(-1);
+        return NULL;
     }
 
     Mesh* mesh = CreateMesh(triangleCount);
     if(mesh == NULL) {
         fprintf(stderr, "ERROR, the mesh was not allocated\n");
         fclose(file);
-        exit(-1);
+        return NULL;
     }
 
     switch(meshFormat) {
@@ -549,10 +592,9 @@ Mesh* ImportMesh(const char* filePath) {
     if(mesh->triangleCount <= 0 || !MeshVerticesAreFinite(mesh)) {
         fprintf(stderr, "ERROR, mesh contains invalid vertex coordinates: %s\n", path);
         DestroyMesh(mesh);
-        exit(-1);
+        return NULL;
     }
 
-    mesh->pivot = vector4Null;
     BuildSmoothVertexNormals(mesh);
 
     fprintf(stderr, "Imported mesh: %s (%d triangles)\n", path, mesh->triangleCount);

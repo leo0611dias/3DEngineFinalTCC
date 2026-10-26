@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdio.h>
 #include <SDL2/SDL.h>
 #include <stdint.h>
@@ -22,13 +23,12 @@ Mesh* CreateMesh(int triCount) {
 
     mesh->triangleCount = triCount;
     mesh->triangleCapacity = triCount;
-    mesh->triangle = calloc(triCount, sizeof(Triangle));
+    mesh->triangle = calloc((size_t)triCount, sizeof(Triangle));
     if(mesh->triangle == NULL) {
         free(mesh);
         return NULL;
     }
 
-    mesh->pivot = vector4Null;
     return mesh;
 }
 
@@ -43,8 +43,7 @@ void CopyMesh(Mesh* meshDest, const Mesh* meshSrc) {
     }
 
     meshDest->triangleCount = triangleCount;
-    meshDest->pivot = meshSrc->pivot;
-    memcpy(meshDest->triangle, meshSrc->triangle, sizeof(Triangle) * triangleCount);
+    memcpy(meshDest->triangle, meshSrc->triangle, sizeof(Triangle) * (size_t)triangleCount);
 }
 
 void DestroyMesh(Mesh* mesh) {
@@ -68,7 +67,6 @@ Transform CreateTransform(void) {
     transform.scale.w = 1.0F;
     transform.localMatrix = Matrix4Identity();
     transform.worldMatrix = Matrix4Identity();
-    transform.parent = NULL;
 
     return transform;
 }
@@ -106,10 +104,6 @@ ComponentNode* CreateComponentNode(Obj3D* obj) {
     node->parent = NULL;
     node->firstChild = NULL;
     node->nextSibling = NULL;
-
-    if(obj != NULL) {
-        obj->transform.parent = &node->transform;
-    }
 
     return node;
 }
@@ -276,7 +270,6 @@ static void DetachComponentFromParent(ComponentNode* child) {
     }
 
     child->parent = NULL;
-    child->transform.parent = NULL;
     child->nextSibling = NULL;
 }
 
@@ -291,9 +284,13 @@ int AddComponentChild(ComponentNode* parent, ComponentNode* child) {
 
     DetachComponentFromParent(child);
     child->parent = parent;
-    child->transform.parent = &parent->transform;
-    child->nextSibling = parent->firstChild;
-    parent->firstChild = child;
+
+    /* Append so siblings keep their creation order in traversals and in the editor. */
+    ComponentNode** lastLink = &parent->firstChild;
+    while(*lastLink != NULL) {
+        lastLink = &(*lastLink)->nextSibling;
+    }
+    *lastLink = child;
     return TRUE;
 }
 
@@ -362,7 +359,7 @@ typedef struct objTraversalData {
 
 static void ObjCallbackAdapter(ComponentNode* node, void* userData) {
     ObjTraversalData* traversalData = (ObjTraversalData*)userData;
-    if(traversalData != NULL && traversalData->callback != NULL) {
+    if(node->obj != NULL && traversalData != NULL && traversalData->callback != NULL) {
         traversalData->callback(node->obj, traversalData->userData);
     }
 }
@@ -458,8 +455,21 @@ ComponentNode* FindComponentByName(ComponentNode* node, const char* name) {
     return NULL;
 }
 
+Vector4 GetComponentWorldPosition(const ComponentNode* node) {
+    Vector4 position = vector4Null;
+    if(node == NULL) {
+        return position;
+    }
+
+    position.x = node->transform.worldMatrix.m[0][3];
+    position.y = node->transform.worldMatrix.m[1][3];
+    position.z = node->transform.worldMatrix.m[2][3];
+    position.w = 1.0F;
+    return position;
+}
+
 Obj3D* CreateObj3D(Mesh* mesh) {
-    if(mesh == NULL) {
+    if(mesh == NULL || mesh->triangleCount > INT_MAX / 2) {
         return NULL;
     }
 
@@ -467,34 +477,28 @@ Obj3D* CreateObj3D(Mesh* mesh) {
     if(obj == NULL) {
         return NULL;
     }
-    
-    obj->meshImported = mesh;
-    obj->meshBufferIn = CreateMesh(mesh->triangleCount);
-    obj->meshBufferOut = CreateMesh(mesh->triangleCount);
-    obj->meshProjected = CreateMesh(mesh->triangleCount);
-    obj->mesh2DWindowSpace = CreateMesh(mesh->triangleCount);
 
-    if(
-        obj->meshBufferIn == NULL ||
-        obj->meshBufferOut == NULL ||
-        obj->meshProjected == NULL ||
-        obj->mesh2DWindowSpace == NULL
-    ) {
-        DestroyMesh(obj->meshBufferIn);
-        DestroyMesh(obj->meshBufferOut);
-        DestroyMesh(obj->meshProjected);
+    obj->meshImported = mesh;
+    obj->meshView = CreateMesh(mesh->triangleCount);
+    /* Near-plane clipping can split one triangle into two. */
+    obj->mesh2DWindowSpace = CreateMesh(mesh->triangleCount * 2);
+    obj->visibleTriangles = malloc(sizeof(int) * (size_t)mesh->triangleCount);
+
+    if(obj->meshView == NULL || obj->mesh2DWindowSpace == NULL || obj->visibleTriangles == NULL) {
+        DestroyMesh(obj->meshView);
         DestroyMesh(obj->mesh2DWindowSpace);
+        free(obj->visibleTriangles);
         free(obj);
         return NULL;
     }
-    
-    obj->transform = CreateTransform();
-    obj->pivot = obj->transform.position; //change this for a function calculating center of mass
+
+    obj->meshView->triangleCount = 0;
+    obj->mesh2DWindowSpace->triangleCount = 0;
+    obj->visibleTriangleCount = 0;
+    obj->worldMatrix = Matrix4Identity();
     obj->material = (Material){0};
     SetObjMaterialColor(obj, 0.8F, 0.2F, 0.4F);
     obj->triangleCount = mesh->triangleCount;
-    
-    CopyMesh(obj->meshBufferOut, obj->meshImported);
     return obj;
 }
 
@@ -504,9 +508,8 @@ void DestroyObj3D(Obj3D* obj) {
     }
 
     DestroyMesh(obj->meshImported);
-    DestroyMesh(obj->meshBufferIn);
-    DestroyMesh(obj->meshBufferOut);
-    DestroyMesh(obj->meshProjected);
+    DestroyMesh(obj->meshView);
     DestroyMesh(obj->mesh2DWindowSpace);
+    free(obj->visibleTriangles);
     free(obj);
 }

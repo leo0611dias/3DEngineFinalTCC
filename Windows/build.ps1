@@ -6,7 +6,7 @@ if (-not $gcc) {
     exit 1
 }
 
-& gcc -std=c99 -O2 -Wall -Wextra -pedantic -I ./src -o engine3d ./src/*.c -L ./src/lib -lm -lmingw32 -lSDL2main -lSDL2
+& gcc -std=c99 -O2 -Wall -Wextra -pedantic -o engine3d ./src/*.c -lm -lmingw32 -lSDL2main -lSDL2
 
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE

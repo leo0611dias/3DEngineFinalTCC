@@ -4,6 +4,12 @@
 #include "./wind_turbine_scene.h"
 #include "./scene_primitives.h"
 
+/* Animation roles of this scene (COMPONENT_ROLE_NONE = 0 marks static parts). */
+enum windTurbineRole {
+    TURBINE_NACELLE = 1,
+    TURBINE_HUB
+};
+
 #define DEMO_PI 3.14159265358979323846F
 
 ComponentNode* BuildTurbineScene(void) {
@@ -16,11 +22,11 @@ ComponentNode* BuildTurbineScene(void) {
     ComponentNode* tower = CreateSceneCuboid("tower", COMPONENT_ROLE_NONE, -0.10F, 0.10F, -1.16F, 1.04F, -0.10F, 0.10F, 0.76F, 0.80F, 0.84F);
     AttachSceneChild(root, tower);
 
-    ComponentNode* nacelle = CreateSceneCuboid("nacelle", COMPONENT_ROLE_TURBINE_NACELLE, -0.32F, 0.32F, -0.13F, 0.13F, -0.20F, 0.20F, 0.32F, 0.52F, 0.72F);
+    ComponentNode* nacelle = CreateSceneCuboid("nacelle", TURBINE_NACELLE, -0.32F, 0.32F, -0.13F, 0.13F, -0.20F, 0.20F, 0.32F, 0.52F, 0.72F);
     nacelle->transform.position = SceneVector(0.0F, -1.16F, 0.0F);
     AttachSceneChild(tower, nacelle);
 
-    ComponentNode* hub = CreateSceneOctahedron("rotor_hub", COMPONENT_ROLE_TURBINE_HUB, 0.17F, 0.17F, 0.17F, 0.92F, 0.66F, 0.12F);
+    ComponentNode* hub = CreateSceneOctahedron("rotor_hub", TURBINE_HUB, 0.17F, 0.17F, 0.17F, 0.92F, 0.66F, 0.12F);
     hub->transform.position = SceneVector(0.0F, 0.0F, -0.29F);
     AttachSceneChild(nacelle, hub);
 
@@ -38,10 +44,10 @@ ComponentNode* BuildTurbineScene(void) {
 
 void AnimateTurbine(ComponentNode* node, float time) {
     switch(node->animationRole) {
-        case COMPONENT_ROLE_TURBINE_NACELLE:
+        case TURBINE_NACELLE:
             node->transform.rotation.y += 0.16F * sinf(time * 0.32F);
             break;
-        case COMPONENT_ROLE_TURBINE_HUB:
+        case TURBINE_HUB:
             node->transform.rotation.z += time * 1.45F;
             break;
         default:

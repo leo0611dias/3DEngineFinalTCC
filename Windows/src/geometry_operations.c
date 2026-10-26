@@ -11,12 +11,6 @@
 
 #define VECTOR_EPSILON 0.000001f
 
-static void SwapMeshBuffers(Obj3D* obj) {
-    Mesh* temp = obj->meshBufferOut;
-    obj->meshBufferOut = obj->meshBufferIn;
-    obj->meshBufferIn = temp;
-}
-
 Matrix4 Matrix4Identity(void) {
     Matrix4 matrix = {{{0}}};
     matrix.m[0][0] = 1.0F;
@@ -99,23 +93,64 @@ Matrix4 GetTransformLocalMatrix(Transform* transform) {
     return transform->localMatrix;
 }
 
-Matrix4 GetTransformWorldMatrix(Transform* transform) {
-    if(transform == NULL) {
-        return Matrix4Identity();
+/* Inverse-transpose of the upper 3x3 block: keeps normals perpendicular under non-uniform scale. */
+Matrix4 GetNormalMatrix(Matrix4 matrix) {
+    float a = matrix.m[0][0];
+    float b = matrix.m[0][1];
+    float c = matrix.m[0][2];
+    float d = matrix.m[1][0];
+    float e = matrix.m[1][1];
+    float f = matrix.m[1][2];
+    float g = matrix.m[2][0];
+    float h = matrix.m[2][1];
+    float i = matrix.m[2][2];
+
+    float determinant =
+        a * ((e * i) - (f * h)) -
+        b * ((d * i) - (f * g)) +
+        c * ((d * h) - (e * g));
+
+    if(fabsf(determinant) <= VECTOR_EPSILON) {
+        return matrix;
     }
 
-    Matrix4 localMatrix = GetTransformLocalMatrix(transform);
-    if(transform->parent != NULL) {
-        transform->worldMatrix = Matrix4Multiply(GetTransformWorldMatrix(transform->parent), localMatrix);
-    } else {
-        transform->worldMatrix = localMatrix;
+    float inverseDeterminant = 1.0F / determinant;
+    Matrix4 normalMatrix = Matrix4Identity();
+    normalMatrix.m[0][0] = ((e * i) - (f * h)) * inverseDeterminant;
+    normalMatrix.m[0][1] = ((f * g) - (d * i)) * inverseDeterminant;
+    normalMatrix.m[0][2] = ((d * h) - (e * g)) * inverseDeterminant;
+    normalMatrix.m[1][0] = ((c * h) - (b * i)) * inverseDeterminant;
+    normalMatrix.m[1][1] = ((a * i) - (c * g)) * inverseDeterminant;
+    normalMatrix.m[1][2] = ((b * g) - (a * h)) * inverseDeterminant;
+    normalMatrix.m[2][0] = ((b * f) - (c * e)) * inverseDeterminant;
+    normalMatrix.m[2][1] = ((c * d) - (a * f)) * inverseDeterminant;
+    normalMatrix.m[2][2] = ((a * e) - (b * d)) * inverseDeterminant;
+    return normalMatrix;
+}
+
+static void UpdateComponentWorldMatrix(ComponentNode* node, const Matrix4* parentWorld) {
+    Matrix4 localMatrix = GetTransformLocalMatrix(&node->transform);
+    node->transform.worldMatrix = parentWorld != NULL
+        ? Matrix4Multiply(*parentWorld, localMatrix)
+        : localMatrix;
+
+    if(node->obj != NULL) {
+        node->obj->worldMatrix = node->transform.worldMatrix;
     }
 
-    return transform->worldMatrix;
+    for(ComponentNode* child = node->firstChild; child != NULL; child = child->nextSibling) {
+        UpdateComponentWorldMatrix(child, &node->transform.worldMatrix);
+    }
+}
+
+void UpdateComponentWorldMatrices(ComponentNode* root) {
+    if(root != NULL) {
+        UpdateComponentWorldMatrix(root, NULL);
+    }
 }
 
 Vector4 MulMatrix4Vector3(Vector4 vecIn, Matrix4 mat4) {
-    
+
     float w;
     Vector4 vecOut = vecIn;
 
@@ -125,7 +160,7 @@ Vector4 MulMatrix4Vector3(Vector4 vecIn, Matrix4 mat4) {
            w = mat4.m[3][0] * vecIn.x + mat4.m[3][1] * vecIn.y + mat4.m[3][2] * vecIn.z + mat4.m[3][3];
 
     //divide by w
-    if(w != 0) {
+    if(fabsf(w) > VECTOR_EPSILON) {
         vecOut.x /= w;
         vecOut.y /= w;
         vecOut.z /= w;
@@ -134,90 +169,12 @@ Vector4 MulMatrix4Vector3(Vector4 vecIn, Matrix4 mat4) {
     return vecOut;
 }
 
-float DotProductVec2(Vector4 vec1, Vector4 vec2) {
-    float scalar;
-    scalar = (vec1.x * vec2.x) + (vec1.y * vec2.y);
-    return scalar;
-}
-
-float DotProductVec3(Vector4 vec1, Vector3 vec2) {
-    float scalar;
-    scalar = (vec1.x * vec2.x) + (vec1.y * vec2.y) + (vec1.z * vec2.z);
-    return scalar;
-}
-
-float DotProductVec4(Vector4 vec1, Vector4 vec2) {
-    float scalar;
-    scalar = (vec1.x * vec2.x) + (vec1.y * vec2.y) + (vec1.z * vec2.z);
-    return scalar;
-}
-
-void TranslateObjToPivot(Obj3D* obj) {
-    
-    obj->meshBufferIn->triangleCount = obj->meshBufferOut->triangleCount;
-
-    for(int i = 0; i < obj->triangleCount; i++) {
-        for(int j = 0; j < 3; j++) {
-            obj->meshBufferIn->triangle[i].vertex[j].x = obj->meshBufferOut->triangle[i].vertex[j].x + obj->pivot.x;
-            obj->meshBufferIn->triangle[i].vertex[j].y = obj->meshBufferOut->triangle[i].vertex[j].y + obj->pivot.y;
-            obj->meshBufferIn->triangle[i].vertex[j].z = obj->meshBufferOut->triangle[i].vertex[j].z + obj->pivot.z;
-        }
-        
-        obj->meshBufferIn->triangle[i].center.x = obj->meshBufferOut->triangle[i].center.x + obj->pivot.x;
-        obj->meshBufferIn->triangle[i].center.y = obj->meshBufferOut->triangle[i].center.y + obj->pivot.y;
-        obj->meshBufferIn->triangle[i].center.z = obj->meshBufferOut->triangle[i].center.z + obj->pivot.z;
-
-
-        obj->meshBufferIn->triangle[i].normal.x = (
-            obj->meshBufferOut->triangle[i].normal.x + obj->meshBufferIn->triangle[i].center.x
-        );
-        obj->meshBufferIn->triangle[i].normal.y = (
-            obj->meshBufferOut->triangle[i].normal.y + obj->meshBufferIn->triangle[i].center.y
-        );
-        obj->meshBufferIn->triangle[i].normal.z = (
-            obj->meshBufferOut->triangle[i].normal.z + obj->meshBufferIn->triangle[i].center.z
-        );
-    }
-
-    SwapMeshBuffers(obj);
-
-}
-
-void TranslateObjToWorldCenter(Obj3D* obj) {
-    
-    obj->meshBufferIn->triangleCount = obj->meshBufferOut->triangleCount;
-
-    for(int i = 0; i < obj->triangleCount; i++) {
-        for(int j = 0; j < 3; j++) {
-            obj->meshBufferIn->triangle[i].vertex[j].x = obj->meshBufferOut->triangle[i].vertex[j].x - obj->pivot.x;
-            obj->meshBufferIn->triangle[i].vertex[j].y = obj->meshBufferOut->triangle[i].vertex[j].y - obj->pivot.y;
-            obj->meshBufferIn->triangle[i].vertex[j].z = obj->meshBufferOut->triangle[i].vertex[j].z - obj->pivot.z;
-        }
-    }
-    
-    //see later if I'll need to translate triangle centers and normals to world center as well
-    SwapMeshBuffers(obj);
-
-}
-
-Vector4 GetVector4(Vector4 vecStart, Vector4 vecEnd) {
-    Vector4 vecOut;
-
-    vecOut.x = vecEnd.x - vecStart.x;
-    vecOut.y = vecEnd.y - vecStart.y;
-    vecOut.z = vecEnd.z - vecStart.z;
-
-    return vecOut;
-}
-
-Vector4 GetVector4Normalized(Vector4 vecStart, Vector4 vecEnd) {
-    return NormalizeVector4(GetVector4(vecStart, vecEnd));
-}
-
-
-float GetVector4Length(Vector4 vecIn) {
-    float length = sqrtf((vecIn.x * vecIn.x) + (vecIn.y * vecIn.y) + (vecIn.z * vecIn.z));
-    return length;
+Vector3 TransformNormal(Vector3 normal, Matrix4 normalMatrix) {
+    Vector3 transformed;
+    transformed.x = normalMatrix.m[0][0] * normal.x + normalMatrix.m[0][1] * normal.y + normalMatrix.m[0][2] * normal.z;
+    transformed.y = normalMatrix.m[1][0] * normal.x + normalMatrix.m[1][1] * normal.y + normalMatrix.m[1][2] * normal.z;
+    transformed.z = normalMatrix.m[2][0] * normal.x + normalMatrix.m[2][1] * normal.y + normalMatrix.m[2][2] * normal.z;
+    return NormalizeVector3(transformed);
 }
 
 float GetVector3Length(Vector3 vecIn) {
@@ -243,415 +200,180 @@ Vector3 NormalizeVector3(Vector3 vecIn) {
     return vecOut;
 }
 
-
-Vector4 NormalizeVector4(Vector4 vecIn) {
-    Vector4 vecOut;
-    float length = GetVector4Length(vecIn);
-
-    if(length <= VECTOR_EPSILON) {
-        vecOut.x = 0.0F;
-        vecOut.y = 0.0F;
-        vecOut.z = 0.0F;
-        vecOut.w = vecIn.w;
-        return vecOut;
-    }
-
-    vecOut.x = vecIn.x / length;
-    vecOut.y = vecIn.y / length;
-    vecOut.z = vecIn.z / length;
-    vecOut.w = vecIn.w;
-
-    return vecOut;
+static Vector4 TriangleCenter(const Triangle* triangle) {
+    Vector4 center = vector4Null;
+    center.x = (triangle->vertex[0].x + triangle->vertex[1].x + triangle->vertex[2].x) / 3.0F;
+    center.y = (triangle->vertex[0].y + triangle->vertex[1].y + triangle->vertex[2].y) / 3.0F;
+    center.z = (triangle->vertex[0].z + triangle->vertex[1].z + triangle->vertex[2].z) / 3.0F;
+    center.w = 1.0F;
+    return center;
 }
 
-
-Vector4 NormalToWorldCenter(Obj3D* obj, int triangle_index) {
-    
-    Vector4 centered_normal;
-    
-    centered_normal.x = (
-        obj->meshBufferOut->triangle[triangle_index].normal.x - obj->meshBufferOut->triangle[triangle_index].center.x
-    );
-    centered_normal.y = (
-        obj->meshBufferOut->triangle[triangle_index].normal.y - obj->meshBufferOut->triangle[triangle_index].center.y
-    );
-    centered_normal.z = (
-        obj->meshBufferOut->triangle[triangle_index].normal.z - obj->meshBufferOut->triangle[triangle_index].center.z
-    );
-    
-    //normalize normal
-    centered_normal = NormalizeVector4(centered_normal);
-
-    return centered_normal;
-
-}
-
-static int TriangleIsInFrontOfNearPlane(Obj3D* obj, int triangle_index) {
-    for(int i = 0; i < 3; i++) {
-        if(obj->meshBufferOut->triangle[triangle_index].vertex[i].z <= zNear) {
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-static Vector3 TransformNormalByMatrix(Vector3 normal, Matrix4 matrix) {
-    float a = matrix.m[0][0];
-    float b = matrix.m[0][1];
-    float c = matrix.m[0][2];
-    float d = matrix.m[1][0];
-    float e = matrix.m[1][1];
-    float f = matrix.m[1][2];
-    float g = matrix.m[2][0];
-    float h = matrix.m[2][1];
-    float i = matrix.m[2][2];
-
-    float determinant =
-        a * ((e * i) - (f * h)) -
-        b * ((d * i) - (f * g)) +
-        c * ((d * h) - (e * g));
-
-    Vector3 transformed;
-    if(fabsf(determinant) <= VECTOR_EPSILON) {
-        transformed.x = (a * normal.x) + (b * normal.y) + (c * normal.z);
-        transformed.y = (d * normal.x) + (e * normal.y) + (f * normal.z);
-        transformed.z = (g * normal.x) + (h * normal.y) + (i * normal.z);
-        return NormalizeVector3(transformed);
-    }
-
-    float inverseDeterminant = 1.0F / determinant;
-    transformed.x = (
-        ((e * i) - (f * h)) * normal.x +
-        ((f * g) - (d * i)) * normal.y +
-        ((d * h) - (e * g)) * normal.z
-    ) * inverseDeterminant;
-    transformed.y = (
-        ((c * h) - (b * i)) * normal.x +
-        ((a * i) - (c * g)) * normal.y +
-        ((b * g) - (a * h)) * normal.z
-    ) * inverseDeterminant;
-    transformed.z = (
-        ((b * f) - (c * e)) * normal.x +
-        ((c * d) - (a * f)) * normal.y +
-        ((a * e) - (b * d)) * normal.z
-    ) * inverseDeterminant;
-
-    return NormalizeVector3(transformed);
-}
-
-Vector4 GetTransformWorldPosition(Transform* transform) {
-    if(transform == NULL) {
-        return vector4Null;
-    }
-
-    Vector4 localOrigin = vector4Null;
-    Matrix4 worldMatrix = GetTransformWorldMatrix(transform);
-    Vector4 worldPosition = MulMatrix4Vector3(localOrigin, worldMatrix);
-
-    return worldPosition;
-}
-
-Vector4 GetTransformWorldRotation(Transform* transform) {
-    if(transform == NULL) {
-        return vector4Null;
-    }
-
-    Vector4 worldRotation = transform->rotation;
-    if(transform->parent != NULL) {
-        Vector4 parentRotation = GetTransformWorldRotation(transform->parent);
-        worldRotation.x += parentRotation.x;
-        worldRotation.y += parentRotation.y;
-        worldRotation.z += parentRotation.z;
-    }
-
-    return worldRotation;
-}
-
-Vector4 GetTransformWorldScale(Transform* transform) {
-    Vector4 worldScale;
-    worldScale.x = 1.0F;
-    worldScale.y = 1.0F;
-    worldScale.z = 1.0F;
-    worldScale.w = 1.0F;
-
-    if(transform == NULL) {
-        return worldScale;
-    }
-
-    worldScale.x = transform->scale.x;
-    worldScale.y = transform->scale.y;
-    worldScale.z = transform->scale.z;
-    worldScale.w = transform->scale.w;
-
-    if(transform->parent != NULL) {
-        Vector4 parentScale = GetTransformWorldScale(transform->parent);
-        worldScale.x *= parentScale.x;
-        worldScale.y *= parentScale.y;
-        worldScale.z *= parentScale.z;
-    }
-
-    return worldScale;
-}
-
-void SyncObjPivotToTransform(Obj3D* obj) {
+/* The camera is fixed at the origin, so world space is also view space. */
+void TransformObjToView(Obj3D* obj) {
     if(obj == NULL) {
         return;
     }
 
-    obj->pivot = GetTransformWorldPosition(&obj->transform);
+    Matrix4 worldMatrix = obj->worldMatrix;
+    Matrix4 normalMatrix = GetNormalMatrix(worldMatrix);
+    const Mesh* source = obj->meshImported;
+    Mesh* destination = obj->meshView;
+    destination->triangleCount = source->triangleCount;
+
+    for(int i = 0; i < source->triangleCount; i++) {
+        const Triangle* input = &source->triangle[i];
+        Triangle* output = &destination->triangle[i];
+
+        for(int j = 0; j < 3; j++) {
+            output->vertex[j] = MulMatrix4Vector3(input->vertex[j], worldMatrix);
+            output->vertex[j].normal = TransformNormal(input->vertex[j].normal, normalMatrix);
+        }
+
+        output->center = TriangleCenter(output);
+
+        Vector3 faceNormal = {input->normal.x, input->normal.y, input->normal.z};
+        faceNormal = TransformNormal(faceNormal, normalMatrix);
+        output->normal = vector4Null;
+        output->normal.x = faceNormal.x;
+        output->normal.y = faceNormal.y;
+        output->normal.z = faceNormal.z;
+    }
 }
 
-void InputMoveObjPivot(Obj3D* obj, float delta_time) {
-    
-    obj->transform.position.x += 1.0 * inputMoveX * delta_time;
-    obj->transform.position.y += 1.0 * inputMoveY * delta_time;
-    obj->transform.position.z += 1.0 * inputMoveZ * delta_time;
-    SyncObjPivotToTransform(obj);
-    
-}
-
-void ApplyMatrixToObj(Obj3D* obj, Matrix4 matrix) {
+void CullObjTriangles(Obj3D* obj) {
     if(obj == NULL) {
         return;
     }
 
-    obj->meshBufferIn->triangleCount = obj->meshBufferOut->triangleCount;
+    int visibleCount = 0;
+    const Mesh* view = obj->meshView;
 
-    for(int i = 0; i < obj->meshBufferOut->triangleCount; i++) {
-        Triangle* source = &obj->meshBufferOut->triangle[i];
-        Triangle* destination = &obj->meshBufferIn->triangle[i];
-        *destination = *source;
+    for(int i = 0; i < view->triangleCount; i++) {
+        const Triangle* triangle = &view->triangle[i];
 
-        for(int j = 0; j < 3; j++) {
-            destination->vertex[j] = MulMatrix4Vector3(source->vertex[j], matrix);
-            destination->vertex[j].normal = TransformNormalByMatrix(source->vertex[j].normal, matrix);
-        }
-
-        destination->center.x = (
-            destination->vertex[0].x +
-            destination->vertex[1].x +
-            destination->vertex[2].x
-        ) / 3.0F;
-        destination->center.y = (
-            destination->vertex[0].y +
-            destination->vertex[1].y +
-            destination->vertex[2].y
-        ) / 3.0F;
-        destination->center.z = (
-            destination->vertex[0].z +
-            destination->vertex[1].z +
-            destination->vertex[2].z
-        ) / 3.0F;
-
-        Vector3 sourceNormal;
-        sourceNormal.x = source->normal.x;
-        sourceNormal.y = source->normal.y;
-        sourceNormal.z = source->normal.z;
-        Vector3 transformedNormal = TransformNormalByMatrix(sourceNormal, matrix);
-
-        destination->normal.x = destination->center.x + transformedNormal.x;
-        destination->normal.y = destination->center.y + transformedNormal.y;
-        destination->normal.z = destination->center.z + transformedNormal.z;
-        destination->normal.w = 0.0F;
-    }
-
-    SwapMeshBuffers(obj);
-}
-
-void RotateObj(Obj3D* obj, float degrees, char axis) {
-    
-    Matrix4 rotationMatrix = {{{0}}};
-    
-    //temp
-    //meshOut->pivot = meshIn->pivot;
-
-    switch(axis) {
-        case 'x':
-            //rotation x
-            rotationMatrix.m[0][0] = 1.0F;
-            rotationMatrix.m[0][1] = 0.0F;
-            rotationMatrix.m[0][2] = 0.0F;
-            rotationMatrix.m[0][3] = 0.0F;
-	        rotationMatrix.m[1][0] = 0.0F;
-	        rotationMatrix.m[1][1] = cosf(degrees);
-	        rotationMatrix.m[1][2] = -sinf(degrees);
-	        rotationMatrix.m[1][3] = 0.0F;
-	        rotationMatrix.m[2][0] = 0.0F;
-	        rotationMatrix.m[2][1] = sinf(degrees);
-	        rotationMatrix.m[2][2] = cosf(degrees);
-	        rotationMatrix.m[2][3] = 0.0F;
-            rotationMatrix.m[3][0] = 0.0F;
-	        rotationMatrix.m[3][1] = 0.0F;
-	        rotationMatrix.m[3][2] = 0.0F;
-	        rotationMatrix.m[3][3] = 1.0F;
-            break;
-        case 'y':
-            //rotation y
-            rotationMatrix.m[0][0] = cosf(degrees);
-            rotationMatrix.m[0][1] = 0.0F;
-	        rotationMatrix.m[0][2] = sinf(degrees);
-            rotationMatrix.m[0][3] = 0.0F;
-	        rotationMatrix.m[1][0] = 0.0F;
-	        rotationMatrix.m[1][1] = 1.0F;
-	        rotationMatrix.m[1][2] = 0.0F;
-	        rotationMatrix.m[1][3] = 0.0F;
-	        rotationMatrix.m[2][0] = -sinf(degrees);
-	        rotationMatrix.m[2][1] = 0.0F;
-	        rotationMatrix.m[2][2] = cosf(degrees);
-	        rotationMatrix.m[2][3] = 0.0F;
-            rotationMatrix.m[3][0] = 0.0F;
-	        rotationMatrix.m[3][1] = 0.0F;
-	        rotationMatrix.m[3][2] = 0.0F;
-	        rotationMatrix.m[3][3] = 1.0F;
-            break;
-        case 'z':
-            //rotation z
-            rotationMatrix.m[0][0] = cosf(degrees);
-	        rotationMatrix.m[0][1] = -sinf(degrees);
-	        rotationMatrix.m[0][2] = 0.0F;
-	        rotationMatrix.m[0][3] = 0.0F;
-	        rotationMatrix.m[1][0] = sinf(degrees);
-	        rotationMatrix.m[1][1] = cosf(degrees);
-	        rotationMatrix.m[1][2] = 0.0F;
-	        rotationMatrix.m[1][3] = 0.0F;
-	        rotationMatrix.m[2][0] = 0.0F;
-	        rotationMatrix.m[2][1] = 0.0F;
-	        rotationMatrix.m[2][2] = 1.0F;
-	        rotationMatrix.m[2][3] = 0.0F;
-	        rotationMatrix.m[3][0] = 0.0F;
-	        rotationMatrix.m[3][1] = 0.0F;
-	        rotationMatrix.m[3][2] = 0.0F;
-	        rotationMatrix.m[3][3] = 1.0F;
-            break;
-        default:
-            return;
-    }
-    
-    obj->meshBufferIn->triangleCount = obj->meshBufferOut->triangleCount;
-
-    for(int i = 0; i < obj->triangleCount; i++) {
-        for(int j = 0; j < 3; j++) {
-            obj->meshBufferIn->triangle[i].vertex[j] = MulMatrix4Vector3(obj->meshBufferOut->triangle[i].vertex[j], rotationMatrix);
-        }
-        obj->meshBufferIn->triangle[i].normal = MulMatrix4Vector3(obj->meshBufferOut->triangle[i].normal, rotationMatrix);
-    }
-    SwapMeshBuffers(obj);
-}
-
-
-
-Triangle ProjectTriangle(Triangle triangleIn, Matrix4 matrix) {
-    Triangle triangleOut = {0};
-    for(int i = 0; i < 3; i++) {
-        triangleOut.vertex[i] = MulMatrix4Vector3(triangleIn.vertex[i], matrix);
-    }
-    triangleOut.center = MulMatrix4Vector3(triangleIn.center, matrix);
-    triangleOut.normal = MulMatrix4Vector3(triangleIn.normal, matrix);
-    
-    return triangleOut;
-}
-
-void ProjectObjMesh(Obj3D* obj, Matrix4 matrix) {
-    for(int i = 0; i < obj->triangleCount; i++) {
-        obj->meshProjected->triangle[i] = ProjectTriangle(obj->meshBufferOut->triangle[i], matrix); 
-    }
-}
-
-void UpdateTriangleCenter(Obj3D* obj) {
-    for(int i = 0; i < obj->triangleCount; i++) {
-        obj->meshBufferOut->triangle[i].center.x = (
-            obj->meshBufferOut->triangle[i].vertex[0].x +
-            obj->meshBufferOut->triangle[i].vertex[1].x +
-            obj->meshBufferOut->triangle[i].vertex[2].x
-        ) / 3;
-        obj->meshBufferOut->triangle[i].center.y = (
-            obj->meshBufferOut->triangle[i].vertex[0].y +
-            obj->meshBufferOut->triangle[i].vertex[1].y +
-            obj->meshBufferOut->triangle[i].vertex[2].y
-        ) / 3;
-        obj->meshBufferOut->triangle[i].center.z = (
-            obj->meshBufferOut->triangle[i].vertex[0].z +
-            obj->meshBufferOut->triangle[i].vertex[1].z +
-            obj->meshBufferOut->triangle[i].vertex[2].z
-        ) / 3;
-    }
-}
-
-void BackfaceCullingMesh2D(Obj3D* obj) {
-    int meshTriCount = 0;
-
-    //backface culling
-    for(int i = 0; i < obj->triangleCount; i++) {
-        if(!TriangleIsInFrontOfNearPlane(obj, i)) {
+        if(
+            triangle->vertex[0].z <= zNear &&
+            triangle->vertex[1].z <= zNear &&
+            triangle->vertex[2].z <= zNear
+        ) {
             continue;
         }
 
-        if(DotProductVec4(GetVector4Normalized(obj->meshBufferOut->triangle[i].center, vector4Null), NormalToWorldCenter(obj, i)) > 0.0F) {
-            if(meshTriCount < obj->mesh2DWindowSpace->triangleCapacity) {
-                obj->mesh2DWindowSpace->triangle[meshTriCount] = obj->meshProjected->triangle[i];
-                meshTriCount++;
-            }
+        /* Backface culling: the face must point against the ray from the camera (origin). */
+        float facing =
+            triangle->normal.x * triangle->center.x +
+            triangle->normal.y * triangle->center.y +
+            triangle->normal.z * triangle->center.z;
+        if(facing < 0.0F) {
+            obj->visibleTriangles[visibleCount++] = i;
         }
     }
-    
-    obj->mesh2DWindowSpace->triangleCount = meshTriCount;
+
+    obj->visibleTriangleCount = visibleCount;
 }
 
-void ResizeMesh2D(Obj3D* obj) {
-    //translate and scale 2D coordinates
-    for(int i = 0; i < obj->mesh2DWindowSpace->triangleCount; i++) {
-        //translate points from (-1,1) range to (0,2) range
-        obj->mesh2DWindowSpace->triangle[i].vertex[0].x += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].vertex[0].y += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].vertex[1].x += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].vertex[1].y += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].vertex[2].x += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].vertex[2].y += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].center.x += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].center.y += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].normal.x += 1.0F;
-        obj->mesh2DWindowSpace->triangle[i].normal.y += 1.0F;
-
-
-        //scale points based on windows size (divided by two as points range from 0 to 2)
-        obj->mesh2DWindowSpace->triangle[i].vertex[0].x *= 0.5F * (float)WINDOW_WIDTH;
-        obj->mesh2DWindowSpace->triangle[i].vertex[0].y *= 0.5F * (float)WINDOW_HEIGHT;
-        obj->mesh2DWindowSpace->triangle[i].vertex[1].x *= 0.5F * (float)WINDOW_WIDTH;
-        obj->mesh2DWindowSpace->triangle[i].vertex[1].y *= 0.5F * (float)WINDOW_HEIGHT;
-        obj->mesh2DWindowSpace->triangle[i].vertex[2].x *= 0.5F * (float)WINDOW_WIDTH;
-        obj->mesh2DWindowSpace->triangle[i].vertex[2].y *= 0.5F * (float)WINDOW_HEIGHT;
-        obj->mesh2DWindowSpace->triangle[i].center.x *= 0.5F * (float)WINDOW_WIDTH;
-        obj->mesh2DWindowSpace->triangle[i].center.y *= 0.5F * (float)WINDOW_HEIGHT;
-        obj->mesh2DWindowSpace->triangle[i].normal.x *= 0.5F * (float)WINDOW_WIDTH;
-        obj->mesh2DWindowSpace->triangle[i].normal.y *= 0.5F * (float)WINDOW_HEIGHT;
-    }
+static Vector3 LerpVector3(Vector3 first, Vector3 second, float amount) {
+    Vector3 result;
+    result.x = first.x + (second.x - first.x) * amount;
+    result.y = first.y + (second.y - first.y) * amount;
+    result.z = first.z + (second.z - first.z) * amount;
+    return result;
 }
 
+static Vector4 LerpVertex(const Vector4* first, const Vector4* second, float amount) {
+    Vector4 result = *first;
+    result.x = first->x + (second->x - first->x) * amount;
+    result.y = first->y + (second->y - first->y) * amount;
+    result.z = first->z + (second->z - first->z) * amount;
+    result.w = first->w + (second->w - first->w) * amount;
+    result.normal = NormalizeVector3(LerpVector3(first->normal, second->normal, amount));
+    result.uv.x = first->uv.x + (second->uv.x - first->uv.x) * amount;
+    result.uv.y = first->uv.y + (second->uv.y - first->uv.y) * amount;
+    result.diffuseLight = LerpVector3(first->diffuseLight, second->diffuseLight, amount);
+    result.specularLight = LerpVector3(first->specularLight, second->specularLight, amount);
+    return result;
+}
 
+/* Sutherland-Hodgman against the plane z = nearZ; returns how many triangles were produced (0-2). */
+int ClipTriangleAgainstNearPlane(const Triangle* input, float nearZ, Triangle output[2]) {
+    Vector4 polygon[4];
+    int polygonCount = 0;
 
-void PrintMeshData(Mesh* mesh) {
-    fprintf(stderr, " MeshData:\n");
-    for(int i = 0; i < mesh->triangleCount;i++) {
-        for(int j = 0; j < 3; j++) {
-            fprintf(
-                stderr, 
-                "triangle[%i].vertex[%i].x = %f\n", 
-                i, 
-                j,
-                mesh->triangle[i].vertex[j].x);
-            fprintf(
-                stderr, 
-                "triangle[%i].vertex[%i].y = %f\n", 
-                i, 
-                j,
-                mesh->triangle[i].vertex[j].y);
-            fprintf(
-                stderr, 
-                "triangle[%i].vertex[%i].z = %f\n", 
-                i, 
-                j,
-                mesh->triangle[i].vertex[j].z);                                
+    for(int i = 0; i < 3; i++) {
+        const Vector4* current = &input->vertex[i];
+        const Vector4* next = &input->vertex[(i + 1) % 3];
+        int currentInside = current->z >= nearZ;
+        int nextInside = next->z >= nearZ;
+
+        if(currentInside) {
+            polygon[polygonCount++] = *current;
+        }
+        if(currentInside != nextInside) {
+            float amount = (nearZ - current->z) / (next->z - current->z);
+            polygon[polygonCount++] = LerpVertex(current, next, amount);
         }
     }
+
+    if(polygonCount < 3) {
+        return 0;
+    }
+
+    int triangleCount = polygonCount - 2;
+    for(int index = 0; index < triangleCount; index++) {
+        output[index].vertex[0] = polygon[0];
+        output[index].vertex[1] = polygon[index + 1];
+        output[index].vertex[2] = polygon[index + 2];
+        output[index].normal = input->normal;
+        output[index].center = TriangleCenter(&output[index]);
+    }
+
+    return triangleCount;
+}
+
+static Vector4 ProjectToWindow(Vector4 viewPoint, Matrix4 projection) {
+    Vector4 projected = MulMatrix4Vector3(viewPoint, projection);
+    projected.x = (projected.x + 1.0F) * 0.5F * (float)WINDOW_WIDTH;
+    projected.y = (projected.y + 1.0F) * 0.5F * (float)WINDOW_HEIGHT;
+    return projected;
+}
+
+static Triangle ProjectTriangleToWindow(const Triangle* viewTriangle, Matrix4 projection) {
+    Triangle windowTriangle;
+
+    for(int i = 0; i < 3; i++) {
+        windowTriangle.vertex[i] = ProjectToWindow(viewTriangle->vertex[i], projection);
+    }
+    windowTriangle.center = ProjectToWindow(viewTriangle->center, projection);
+
+    Vector4 normalTip = viewTriangle->center;
+    normalTip.x += viewTriangle->normal.x;
+    normalTip.y += viewTriangle->normal.y;
+    normalTip.z += viewTriangle->normal.z;
+    windowTriangle.normal = normalTip.z > zNear
+        ? ProjectToWindow(normalTip, projection)
+        : windowTriangle.center;
+
+    return windowTriangle;
+}
+
+void ProjectObjToWindow(Obj3D* obj, Matrix4 projection) {
+    if(obj == NULL) {
+        return;
+    }
+
+    Mesh* windowMesh = obj->mesh2DWindowSpace;
+    int windowCount = 0;
+
+    for(int k = 0; k < obj->visibleTriangleCount; k++) {
+        const Triangle* viewTriangle = &obj->meshView->triangle[obj->visibleTriangles[k]];
+        Triangle clipped[2];
+        int clippedCount = ClipTriangleAgainstNearPlane(viewTriangle, zNear, clipped);
+
+        for(int c = 0; c < clippedCount && windowCount < windowMesh->triangleCapacity; c++) {
+            windowMesh->triangle[windowCount++] = ProjectTriangleToWindow(&clipped[c], projection);
+        }
+    }
+
+    windowMesh->triangleCount = windowCount;
 }

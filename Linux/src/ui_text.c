@@ -119,3 +119,37 @@ void UIDrawText(
         cursorX += 6 * scale;
     }
 }
+
+void UIDrawTextToPixels(
+    uint32_t* pixels,
+    int width,
+    int height,
+    int x,
+    int y,
+    const char* text,
+    int scale,
+    uint32_t color
+) {
+    if(pixels == NULL || text == NULL || scale <= 0) {
+        return;
+    }
+
+    int cursorX = x;
+    for(const char* cursor = text; *cursor != '\0'; cursor++) {
+        const uint8_t* rows = FindGlyph(*cursor);
+        for(int row = 0; row < 7 * scale; row++) {
+            int pixelY = y + row;
+            if(pixelY < 0 || pixelY >= height) {
+                continue;
+            }
+            for(int column = 0; column < 5 * scale; column++) {
+                int pixelX = cursorX + column;
+                uint8_t mask = (uint8_t)(1U << (4 - column / scale));
+                if(pixelX >= 0 && pixelX < width && (rows[row / scale] & mask) != 0U) {
+                    pixels[pixelY * width + pixelX] = color;
+                }
+            }
+        }
+        cursorX += 6 * scale;
+    }
+}

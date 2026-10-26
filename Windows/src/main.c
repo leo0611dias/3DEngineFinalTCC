@@ -23,6 +23,7 @@ typedef struct programOptions {
     int screenshotDelayMs;
     int exitDelayMs;
     int showEditor;
+    int showMotionPanel;
 } ProgramOptions;
 
 typedef enum argumentParseResult {
@@ -44,7 +45,9 @@ static void PrintUsage(const char* programName) {
     printf("  --auto-screenshot-ms DELAY   Save one BMP after DELAY\n");
     printf("  --auto-exit-ms DELAY         Close the engine after DELAY\n");
     printf("  --no-editor                  Do not open the object hierarchy window\n");
+    printf("  --no-motion-panel            Hide the joint motion panel of the animated demos\n");
     printf("  --help, -h                   Show this help\n");
+    printf("\nWithout a mesh path or scene option, ./assets/monkey.stl is loaded.\n");
     printf("\nExamples:\n");
     printf("  %s ./assets/monkey.stl\n", programName);
     printf("  %s --humanoid-demo --show-hierarchy\n", programName);
@@ -61,6 +64,7 @@ static ProgramOptions DefaultProgramOptions(void) {
     options.screenshotDelayMs = -1;
     options.exitDelayMs = -1;
     options.showEditor = TRUE;
+    options.showMotionPanel = TRUE;
     return options;
 }
 
@@ -152,6 +156,10 @@ static ArgumentParseResult ParseArguments(
             options->showEditor = FALSE;
             continue;
         }
+        if(strcmp(argument, "--no-motion-panel") == 0) {
+            options->showMotionPanel = FALSE;
+            continue;
+        }
         if(argument[0] == '-') {
             fprintf(stderr, "ERROR, unknown option: %s\n", argument);
             return ARGUMENTS_INVALID;
@@ -167,10 +175,17 @@ static ArgumentParseResult ParseArguments(
     return ARGUMENTS_OK;
 }
 
+/* The seven animated demos are the scenes whose joints move through the hierarchy. */
+static const SceneDescriptor* FindAnimatedScene(SceneDemoMode sceneMode) {
+    const SceneDescriptor* descriptor = FindSceneDescriptorByMode(sceneMode);
+    return descriptor != NULL && descriptor->animate != NULL ? descriptor : NULL;
+}
+
 static void ApplyProgramOptions(const ProgramOptions* options) {
     sceneDemoMode = options->sceneMode;
     sceneElapsedTime = 0.0F;
-    debugHierarchy = options->showHierarchy ? 1 : -1;
+    showHierarchyLinks = options->showHierarchy;
+    showMotionPanel = options->showMotionPanel && FindAnimatedScene(options->sceneMode) != NULL;
     autoScreenshotDelayMs = options->screenshotDelayMs;
     autoScreenshotTaken = FALSE;
     autoExitDelayMs = options->exitDelayMs;
@@ -203,16 +218,8 @@ static void ShutdownEngine(void) {
         metricLogFile = NULL;
     }
 
-    if(my_scene_root != NULL) {
-        DestroyComponentTree(my_scene_root, TRUE);
-        my_scene_root = NULL;
-        my_obj = NULL;
-        my_mesh = NULL;
-    } else {
-        DestroyObj3D(my_obj);
-        my_obj = NULL;
-        my_mesh = NULL;
-    }
+    DestroyComponentTree(my_scene_root, TRUE);
+    my_scene_root = NULL;
 
     DestroyRenderResources();
     TextureCatalogShutdown();
@@ -241,11 +248,20 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    setup(options.meshPath, options.sceneMode);
+    if(!setup(options.meshPath, options.sceneMode)) {
+        ShutdownEngine();
+        return EXIT_FAILURE;
+    }
     TextureCatalogInitialize("./assets");
+
+    const SceneDescriptor* animatedScene = FindAnimatedScene(options.sceneMode);
     if(
         options.showEditor &&
-        !HierarchyEditorInitialize(my_window, my_scene_root)
+        !HierarchyEditorInitialize(
+            my_window,
+            my_scene_root,
+            animatedScene != NULL ? animatedScene->displayName : NULL
+        )
     ) {
         ShutdownEngine();
         return EXIT_FAILURE;

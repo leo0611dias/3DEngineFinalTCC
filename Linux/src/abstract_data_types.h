@@ -23,6 +23,9 @@ typedef void (*Obj3DCallback)(Obj3D* obj, void* userData);
 #define TEXTURE_NAME_MAX 64
 #define TEXTURE_PATH_MAX 260
 
+/* Animation roles are defined by each scene module; 0 means "not animated". */
+#define COMPONENT_ROLE_NONE 0
+
 typedef enum componentType {
     COMPONENT_TYPE_EMPTY = 0,
     COMPONENT_TYPE_MESH,
@@ -45,43 +48,6 @@ typedef enum lightType {
     LIGHT_TYPE_DIRECTIONAL,
     LIGHT_TYPE_POINT
 } LightType;
-
-typedef enum componentAnimationRole {
-    COMPONENT_ROLE_NONE = 0,
-    COMPONENT_ROLE_TORSO,
-    COMPONENT_ROLE_HEAD,
-    COMPONENT_ROLE_LEFT_UPPER_ARM,
-    COMPONENT_ROLE_LEFT_FOREARM,
-    COMPONENT_ROLE_LEFT_HAND,
-    COMPONENT_ROLE_RIGHT_UPPER_ARM,
-    COMPONENT_ROLE_RIGHT_FOREARM,
-    COMPONENT_ROLE_RIGHT_HAND,
-    COMPONENT_ROLE_LEFT_THIGH,
-    COMPONENT_ROLE_LEFT_SHIN,
-    COMPONENT_ROLE_LEFT_FOOT,
-    COMPONENT_ROLE_RIGHT_THIGH,
-    COMPONENT_ROLE_RIGHT_SHIN,
-    COMPONENT_ROLE_RIGHT_FOOT,
-    COMPONENT_ROLE_ARM_BASE,
-    COMPONENT_ROLE_ARM_CLAW_LEFT,
-    COMPONENT_ROLE_ARM_CLAW_RIGHT,
-    COMPONENT_ROLE_EXCAVATOR_TURRET,
-    COMPONENT_ROLE_EXCAVATOR_BOOM,
-    COMPONENT_ROLE_EXCAVATOR_STICK,
-    COMPONENT_ROLE_EXCAVATOR_BUCKET,
-    COMPONENT_ROLE_TURBINE_NACELLE,
-    COMPONENT_ROLE_TURBINE_HUB,
-    COMPONENT_ROLE_ORBIT_EARTH,
-    COMPONENT_ROLE_ORBIT_MOON,
-    COMPONENT_ROLE_ORBIT_MARS,
-    COMPONENT_ROLE_CELESTIAL_SPIN,
-    COMPONENT_ROLE_FERRIS_WHEEL,
-    COMPONENT_ROLE_FERRIS_CABIN,
-    COMPONENT_ROLE_HAND_WRIST,
-    COMPONENT_ROLE_HAND_FINGER_BASE,
-    COMPONENT_ROLE_HAND_FINGER_MIDDLE,
-    COMPONENT_ROLE_HAND_FINGER_TIP
-} ComponentAnimationRole;
 
 Mesh* CreateMesh(int triangleCount);
 void CopyMesh(Mesh* meshDest, const Mesh* meshSrc);
@@ -109,6 +75,7 @@ int CountComponentObjects(ComponentNode* node);
 int CountComponentLights(ComponentNode* node);
 int GetComponentTreeDepth(ComponentNode* node);
 ComponentNode* FindComponentByName(ComponentNode* node, const char* name);
+Vector4 GetComponentWorldPosition(const ComponentNode* node);
 Obj3D* CreateObj3D(Mesh* mesh);
 void DestroyObj3D(Obj3D* obj);
 
@@ -123,6 +90,7 @@ struct vector3 {
     float z;
 };
 
+/* Position (x, y, z, w) plus the per-vertex attributes carried through the pipeline. */
 struct vector4 {
     float x;
     float y;
@@ -132,8 +100,6 @@ struct vector4 {
     Vector2 uv;
     Vector3 diffuseLight;
     Vector3 specularLight;
-    float shadeColor;
-    float specularColor;
 };
 
 struct textureAsset {
@@ -169,33 +135,34 @@ struct transform {
     Vector4 scale;
     Matrix4 localMatrix;
     Matrix4 worldMatrix;
-    Transform* parent;
 };
 
+/*
+ * In model and view space `normal` is a unit direction. In window space
+ * (Obj3D.mesh2DWindowSpace) it stores the projected tip of that normal,
+ * which is only used by the debug overlay.
+ */
 struct triangle {
     Vector4 vertex[3];
     Vector4 center;
     Vector4 normal;
-    float shadeColor;
 };
 
 struct mesh {
     int triangleCount;
     int triangleCapacity;
     Triangle* triangle;
-    Vector4 pivot;
 };
 
 struct obj3D {
-    Vector4 pivot;
     Material material;
-    Transform transform;
+    Matrix4 worldMatrix;
     int triangleCount;
     Mesh* meshImported;
-    Mesh* meshBufferIn;
-    Mesh* meshBufferOut;
-    Mesh* meshProjected;
+    Mesh* meshView;
     Mesh* mesh2DWindowSpace;
+    int* visibleTriangles;
+    int visibleTriangleCount;
 };
 
 struct componentNode {
@@ -203,7 +170,7 @@ struct componentNode {
     ComponentType componentType;
     ShapeType shapeType;
     LightComponent light;
-    ComponentAnimationRole animationRole;
+    int animationRole;
     float animationPhase;
     float animationWeight;
     Vector4 bindPosition;

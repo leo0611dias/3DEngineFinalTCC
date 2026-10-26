@@ -4,6 +4,12 @@
 #include "./ferris_wheel_scene.h"
 #include "./scene_primitives.h"
 
+/* Animation roles of this scene (COMPONENT_ROLE_NONE = 0 marks static parts). */
+enum ferrisWheelRole {
+    FERRIS_WHEEL = 1,
+    FERRIS_CABIN
+};
+
 #define DEMO_PI 3.14159265358979323846F
 
 ComponentNode* BuildFerrisWheelScene(void) {
@@ -23,7 +29,7 @@ ComponentNode* BuildFerrisWheelScene(void) {
     supportRight->transform.rotation.z = 0.25F;
     AttachSceneChild(root, supportRight);
 
-    ComponentNode* wheel = CreateSceneOctahedron("wheel_hub", COMPONENT_ROLE_FERRIS_WHEEL, 0.15F, 0.15F, 0.16F, 0.92F, 0.58F, 0.12F);
+    ComponentNode* wheel = CreateSceneOctahedron("wheel_hub", FERRIS_WHEEL, 0.15F, 0.15F, 0.16F, 0.92F, 0.58F, 0.12F);
     wheel->transform.position = SceneVector(0.0F, -0.32F, -0.10F);
     AttachSceneChild(root, wheel);
 
@@ -50,7 +56,7 @@ ComponentNode* BuildFerrisWheelScene(void) {
         AttachSceneChild(wheel, spoke);
 
         float colorShift = (float)(cabinIndex % 3) * 0.12F;
-        ComponentNode* cabin = CreateSceneCuboid(cabinName, COMPONENT_ROLE_FERRIS_CABIN, -0.16F, 0.16F, -0.10F, 0.23F, -0.13F, 0.13F, 0.88F - colorShift, 0.30F + colorShift, 0.22F + colorShift);
+        ComponentNode* cabin = CreateSceneCuboid(cabinName, FERRIS_CABIN, -0.16F, 0.16F, -0.10F, 0.23F, -0.13F, 0.13F, 0.88F - colorShift, 0.30F + colorShift, 0.22F + colorShift);
         cabin->transform.position = SceneVector(0.0F, -1.02F, 0.0F);
         cabin->animationPhase = angle;
         AttachSceneChild(spoke, cabin);
@@ -63,10 +69,10 @@ void AnimateFerrisWheel(ComponentNode* node, float time) {
     float wheelAngle = time * 0.48F;
 
     switch(node->animationRole) {
-        case COMPONENT_ROLE_FERRIS_WHEEL:
+        case FERRIS_WHEEL:
             node->transform.rotation.z += wheelAngle;
             break;
-        case COMPONENT_ROLE_FERRIS_CABIN:
+        case FERRIS_CABIN:
             node->transform.rotation.z -= wheelAngle + node->animationPhase;
             node->transform.rotation.z += 0.08F * sinf((time * 1.70F) + node->animationPhase);
             break;

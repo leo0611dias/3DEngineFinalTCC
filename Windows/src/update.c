@@ -14,6 +14,7 @@
 #define TITLE_UPDATE_INTERVAL_MS 500
 #define KEYBOARD_ROTATION_SPEED 0.9F
 #define KEYBOARD_TRANSLATION_SPEED 1.0F
+#define MAX_FRAME_DELTA_SECONDS 0.1F
 
 static const char* GetSceneModeName(SceneDemoMode sceneMode) {
     const SceneDescriptor* descriptor = FindSceneDescriptorByMode(sceneMode);
@@ -57,8 +58,8 @@ static void UpdateSceneComponentPoses(
     UpdateComponentTreePose(root, elapsedTime, SelectAnimation(sceneMode), animationEnabled);
 }
 
-static int lastFrameTime = 0;
-static int lastTitleUpdateTime = 0;
+static Uint32 lastFrameTime = 0;
+static Uint32 lastTitleUpdateTime = 0;
 static int framesSinceTitleUpdate = 0;
 
 static float CounterDeltaMs(Uint64 start, Uint64 end) {
@@ -66,16 +67,20 @@ static float CounterDeltaMs(Uint64 start, Uint64 end) {
 }
 
 static float BeginFrame(void) {
-    int elapsedSinceLastFrame = SDL_GetTicks() - lastFrameTime;
-    int timeToWait = FRAME_TARGET_TIME - elapsedSinceLastFrame;
+    Uint32 elapsedSinceLastFrame = SDL_GetTicks() - lastFrameTime;
 
-    if(timeToWait > 0 && timeToWait <= FRAME_TARGET_TIME) {
-        SDL_Delay(timeToWait);
+    if(elapsedSinceLastFrame < (Uint32)FRAME_TARGET_TIME) {
+        SDL_Delay((Uint32)FRAME_TARGET_TIME - elapsedSinceLastFrame);
     }
 
-    int currentTime = SDL_GetTicks();
-    float deltaTime = (currentTime - lastFrameTime) / 1000.0F;
+    Uint32 currentTime = SDL_GetTicks();
+    float deltaTime = (float)(currentTime - lastFrameTime) / 1000.0F;
     lastFrameTime = currentTime;
+
+    /* The first frame and window drags (Windows blocks the loop) would otherwise make animations jump. */
+    if(deltaTime > MAX_FRAME_DELTA_SECONDS) {
+        deltaTime = MAX_FRAME_DELTA_SECONDS;
+    }
     return deltaTime;
 }
 
@@ -88,89 +93,48 @@ static void ApplyInputToScene(float deltaTime) {
         }
     }
 
-    if(controlledNode != NULL) {
-        RotateComponentManually(
-            controlledNode,
-            (KEYBOARD_ROTATION_SPEED * deltaTime) * inputRotateX,
-            (KEYBOARD_ROTATION_SPEED * deltaTime) * inputRotateY,
-            (KEYBOARD_ROTATION_SPEED * deltaTime) * inputRotateZ
-        );
-        TranslateComponentManually(
-            controlledNode,
-            KEYBOARD_TRANSLATION_SPEED * inputMoveX * deltaTime,
-            KEYBOARD_TRANSLATION_SPEED * inputMoveY * deltaTime,
-            KEYBOARD_TRANSLATION_SPEED * inputMoveZ * deltaTime
-        );
+    if(controlledNode == NULL) {
         return;
     }
 
-    if(my_obj != NULL) {
-        my_obj->transform.rotation.x += (0.7F * deltaTime) * inputRotateX;
-        my_obj->transform.rotation.y += (0.7F * deltaTime) * inputRotateY;
-        my_obj->transform.rotation.z += (0.7F * deltaTime) * inputRotateZ;
-        my_obj->transform.position.x += inputMoveX * deltaTime;
-        my_obj->transform.position.y += inputMoveY * deltaTime;
-        my_obj->transform.position.z += inputMoveZ * deltaTime;
-    }
+    RotateComponentManually(
+        controlledNode,
+        (KEYBOARD_ROTATION_SPEED * deltaTime) * inputRotateX,
+        (KEYBOARD_ROTATION_SPEED * deltaTime) * inputRotateY,
+        (KEYBOARD_ROTATION_SPEED * deltaTime) * inputRotateZ
+    );
+    TranslateComponentManually(
+        controlledNode,
+        KEYBOARD_TRANSLATION_SPEED * inputMoveX * deltaTime,
+        KEYBOARD_TRANSLATION_SPEED * inputMoveY * deltaTime,
+        KEYBOARD_TRANSLATION_SPEED * inputMoveZ * deltaTime
+    );
 }
 
 static void ApplyRenderTuning(float deltaTime) {
-    renderSpecAmount += (0.5F * deltaTime) * slider1;
-    renderSpecLowLimit += (0.5F * deltaTime) * slider2;
-    renderShadowLowLimit += (0.5F * deltaTime) * slider3;
-}
-
-static void PrepareObject(Obj3D* object, void* userData) {
-    (void)userData;
-
-    if(object == NULL) {
-        return;
-    }
-
-    CopyMesh(object->meshBufferOut, object->meshImported);
-    SyncObjPivotToTransform(object);
+    renderSpecAmount += (0.5F * deltaTime) * (float)specularAmountInput;
+    renderSpecLowLimit += (0.5F * deltaTime) * (float)specularThresholdInput;
+    renderShadowLowLimit += (0.5F * deltaTime) * (float)shadowLiftInput;
 }
 
 static void TransformObject(Obj3D* object, void* userData) {
     (void)userData;
-
-    if(object == NULL) {
-        return;
-    }
-
-    Matrix4 worldMatrix = GetTransformWorldMatrix(&object->transform);
-    ApplyMatrixToObj(object, worldMatrix);
-    UpdateTriangleCenter(object);
-    SyncObjPivotToTransform(object);
-}
-
-static void ProjectObject(Obj3D* object, void* userData) {
-    (void)userData;
-
-    if(object != NULL) {
-        ProjectObjMesh(object, projectionMatrix);
-    }
-}
-
-static void LightObject(Obj3D* object, void* userData) {
-    (void)userData;
-
-    if(object == NULL) {
-        return;
-    }
-
-    SceneLightingApply(object);
+    TransformObjToView(object);
 }
 
 static void CalculateObjectVisibility(Obj3D* object, void* userData) {
     (void)userData;
+    CullObjTriangles(object);
+}
 
-    if(object == NULL) {
-        return;
-    }
+static void LightObject(Obj3D* object, void* userData) {
+    (void)userData;
+    SceneLightingApply(object);
+}
 
-    BackfaceCullingMesh2D(object);
-    ResizeMesh2D(object);
+static void ProjectObject(Obj3D* object, void* userData) {
+    (void)userData;
+    ProjectObjToWindow(object, projectionMatrix);
 }
 
 static void AccumulateObjectMetrics(Obj3D* object, void* userData) {
@@ -184,20 +148,12 @@ static void AccumulateObjectMetrics(Obj3D* object, void* userData) {
     metricVisibleTriangles += object->mesh2DWindowSpace->triangleCount;
 }
 
-static void ForEachSceneObject(Obj3DCallback callback) {
-    if(my_scene_root != NULL) {
-        ForEachComponentObj(my_scene_root, callback, NULL);
-    } else {
-        callback(my_obj, NULL);
-    }
-}
-
 static Uint64 RunTimedPipelineStage(
     Obj3DCallback stage,
     float* elapsedMilliseconds,
     Uint64 stageStart
 ) {
-    ForEachSceneObject(stage);
+    ForEachComponentObj(my_scene_root, stage, NULL);
     Uint64 stageEnd = SDL_GetPerformanceCounter();
     *elapsedMilliseconds = CounterDeltaMs(stageStart, stageEnd);
     return stageEnd;
@@ -206,47 +162,47 @@ static Uint64 RunTimedPipelineStage(
 static void UpdateTriangleMetrics(void) {
     metricVisibleTriangles = 0;
     metricTotalTriangles = 0;
-    ForEachSceneObject(AccumulateObjectMetrics);
+    ForEachComponentObj(my_scene_root, AccumulateObjectMetrics, NULL);
 }
 
-static void HandleAutomatedActions(int currentTime) {
-    if(autoScreenshotDelayMs >= 0 && !autoScreenshotTaken && currentTime >= autoScreenshotDelayMs) {
+static void HandleAutomatedActions(Uint32 currentTime) {
+    if(autoScreenshotDelayMs >= 0 && !autoScreenshotTaken && currentTime >= (Uint32)autoScreenshotDelayMs) {
         requestScreenshot = TRUE;
         autoScreenshotTaken = TRUE;
     }
 
-    if(autoExitDelayMs >= 0 && currentTime >= autoExitDelayMs) {
+    if(autoExitDelayMs >= 0 && currentTime >= (Uint32)autoExitDelayMs) {
         game_is_running = FALSE;
     }
 }
 
-static void WriteMetricsRow(int currentTime, float framesPerSecond) {
+static void WriteMetricsRow(Uint32 currentTime, float framesPerSecond) {
     if(metricLogFile == NULL) {
         return;
     }
 
     fprintf(
         metricLogFile,
-        "%d,%.2f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
-        currentTime,
-        framesPerSecond,
+        "%u,%.2f,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+        (unsigned int)currentTime,
+        (double)framesPerSecond,
         metricVisibleTriangles,
         metricTotalTriangles,
         metricRasterizedPixels,
-        metricUpdateMs,
-        metricRenderMs,
-        metricSetupMs,
-        metricTransformMs,
-        metricProjectionMs,
-        metricLightingMs,
-        metricVisibilityMs
+        (double)metricUpdateMs,
+        (double)metricRenderMs,
+        (double)metricSetupMs,
+        (double)metricTransformMs,
+        (double)metricProjectionMs,
+        (double)metricLightingMs,
+        (double)metricVisibilityMs
     );
     fflush(metricLogFile);
 }
 
-static void UpdateWindowTitle(int currentTime) {
+static void UpdateWindowTitle(Uint32 currentTime) {
     framesSinceTitleUpdate++;
-    int titleElapsedTime = currentTime - lastTitleUpdateTime;
+    Uint32 titleElapsedTime = currentTime - lastTitleUpdateTime;
     if(titleElapsedTime < TITLE_UPDATE_INTERVAL_MS) {
         return;
     }
@@ -261,20 +217,20 @@ static void UpdateWindowTitle(int currentTime) {
         sizeof(title),
         "3D Engine | %s | FPS %.1f | Nodes %d | Lights %d | Depth %d | Tri %d/%d | Pix %d | Upd %.2f | Ren %.2f | Prep %.2f | Geo %.2f | Prj %.2f | Luz %.2f | Vis %.2f",
         GetSceneModeName(sceneDemoMode),
-        framesPerSecond,
+        (double)framesPerSecond,
         CountComponentNodes(my_scene_root),
         CountComponentLights(my_scene_root),
         GetComponentTreeDepth(my_scene_root),
         metricVisibleTriangles,
         metricTotalTriangles,
         metricRasterizedPixels,
-        metricUpdateMs,
-        metricRenderMs,
-        metricSetupMs,
-        metricTransformMs,
-        metricProjectionMs,
-        metricLightingMs,
-        metricVisibilityMs
+        (double)metricUpdateMs,
+        (double)metricRenderMs,
+        (double)metricSetupMs,
+        (double)metricTransformMs,
+        (double)metricProjectionMs,
+        (double)metricLightingMs,
+        (double)metricVisibilityMs
     );
 
     SDL_SetWindowTitle(my_window, title);
@@ -295,19 +251,23 @@ void update(void) {
     }
     UpdateSceneComponentPoses(my_scene_root, sceneDemoMode, sceneElapsedTime, animationEnabled);
     ApplyRenderTuning(deltaTime);
-    SceneLightingBeginFrame(my_scene_root);
 
-    Uint64 stageStart = updateStart;
-    stageStart = RunTimedPipelineStage(PrepareObject, &metricSetupMs, stageStart);
-    stageStart = RunTimedPipelineStage(TransformObject, &metricTransformMs, stageStart);
-    stageStart = RunTimedPipelineStage(ProjectObject, &metricProjectionMs, stageStart);
+    /* Prep: one top-down pass over the hierarchy (O(n)), then gather the lights. */
+    Uint64 stageStart = SDL_GetPerformanceCounter();
+    UpdateComponentWorldMatrices(my_scene_root);
+    SceneLightingBeginFrame(my_scene_root);
+    Uint64 stageEnd = SDL_GetPerformanceCounter();
+    metricSetupMs = CounterDeltaMs(stageStart, stageEnd);
+
+    stageStart = RunTimedPipelineStage(TransformObject, &metricTransformMs, stageEnd);
+    stageStart = RunTimedPipelineStage(CalculateObjectVisibility, &metricVisibilityMs, stageStart);
     stageStart = RunTimedPipelineStage(LightObject, &metricLightingMs, stageStart);
-    RunTimedPipelineStage(CalculateObjectVisibility, &metricVisibilityMs, stageStart);
+    RunTimedPipelineStage(ProjectObject, &metricProjectionMs, stageStart);
 
     UpdateTriangleMetrics();
     metricUpdateMs = CounterDeltaMs(updateStart, SDL_GetPerformanceCounter());
 
-    int currentTime = SDL_GetTicks();
+    Uint32 currentTime = SDL_GetTicks();
     HandleAutomatedActions(currentTime);
     UpdateWindowTitle(currentTime);
 }

@@ -14,7 +14,7 @@ int initialize_window(SDL_Window** window, SDL_Renderer** renderer) {
     *window = NULL;
     *renderer = NULL;
 
-    if (SDL_Init(SDL_INIT_EVERYTHING) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "Error initializing SDL: %s\n", SDL_GetError());
         return FALSE;
     }

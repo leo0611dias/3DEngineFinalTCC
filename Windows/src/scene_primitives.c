@@ -152,7 +152,7 @@ static Mesh* CreateOctahedronMesh(float radiusX, float radiusY, float radiusZ) {
 
 static ComponentNode* CreateSceneNode(
     const char* name,
-    ComponentAnimationRole role,
+    int role,
     Mesh* mesh,
     float red,
     float green,
@@ -185,7 +185,7 @@ static ComponentNode* CreateSceneNode(
 
 ComponentNode* CreateSceneCuboid(
     const char* name,
-    ComponentAnimationRole role,
+    int role,
     float minX,
     float maxX,
     float minY,
@@ -210,7 +210,7 @@ ComponentNode* CreateSceneCuboid(
 
 ComponentNode* CreateSceneOctahedron(
     const char* name,
-    ComponentAnimationRole role,
+    int role,
     float radiusX,
     float radiusY,
     float radiusZ,
@@ -230,7 +230,7 @@ ComponentNode* CreateSceneOctahedron(
     return node;
 }
 
-ComponentNode* CreateScenePivot(const char* name, ComponentAnimationRole role) {
+ComponentNode* CreateScenePivot(const char* name, int role) {
     ComponentNode* node = CreateComponentNode(NULL);
     if(node == NULL) {
         FailSceneAllocation(name);

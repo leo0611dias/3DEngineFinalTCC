@@ -6,7 +6,7 @@
 Vector4 SceneVector(float x, float y, float z);
 ComponentNode* CreateSceneCuboid(
     const char* name,
-    ComponentAnimationRole role,
+    int role,
     float minX,
     float maxX,
     float minY,
@@ -19,7 +19,7 @@ ComponentNode* CreateSceneCuboid(
 );
 ComponentNode* CreateSceneOctahedron(
     const char* name,
-    ComponentAnimationRole role,
+    int role,
     float radiusX,
     float radiusY,
     float radiusZ,
@@ -27,7 +27,7 @@ ComponentNode* CreateSceneOctahedron(
     float green,
     float blue
 );
-ComponentNode* CreateScenePivot(const char* name, ComponentAnimationRole role);
+ComponentNode* CreateScenePivot(const char* name, int role);
 void AttachSceneChild(ComponentNode* parent, ComponentNode* child);
 void PrintSceneSummary(const char* label, ComponentNode* root);
 ComponentNode* CreateDemoRoot(
