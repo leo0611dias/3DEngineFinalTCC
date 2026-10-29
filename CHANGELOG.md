@@ -1,5 +1,12 @@
 # Alterações
 
+## Tudo em um programa
+
+- O **Scene Editor completo** abre em todas as cenas, inclusive nas 7 animadas: criação de formas e luzes, remoção, texturas, árvore e MOVE / ROTATE / SCALE. Nas cenas animadas a primeira junta já vem selecionada em ROTATE, e a etiqueta JUNTA ANIMADA indica as juntas que se movem.
+- **Botões de cena** no editor (HUMANOID, ARM, EXCAVATOR, TURBINE, PLANETS, FERRIS, HAND, EDITOR) e teclas **F2 a F9** trocam de cena sem reiniciar (`ReplaceScene`, em `setup.c`). A troca acontece no laço principal, depois do tratamento de eventos, para a árvore antiga não ser liberada enquanto o editor ainda a percorre.
+- **Duplo clique**: sem argumentos o programa abre o humanoide com as ligações pai-filho, o quadro de movimento e o Scene Editor. O `make build` copia a `SDL2.dll` para `Windows/`, então o `engine3d.exe` abre direto pelo Explorador de Arquivos.
+- Testes: 64 verificações, incluindo a troca entre as 8 cenas.
+
 ## Documentação
 
 - README reescrito: sumário, galeria das 7 cenas animadas com o Scene Editor ao lado, quadros de movimento, editor, importação STL, opções, controles, diagrama do pipeline, módulos, métricas e testes.

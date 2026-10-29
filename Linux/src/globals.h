@@ -15,6 +15,8 @@ extern int game_is_running;
 extern ComponentNode* my_scene_root;
 extern SceneDemoMode sceneDemoMode;
 extern float sceneElapsedTime;
+/* Scene asked by the editor buttons or F2-F9, applied by the main loop (-1 = none). */
+extern int requestedSceneMode;
 
 extern Matrix4 projectionMatrix;
 extern Vector4 vector4Null;

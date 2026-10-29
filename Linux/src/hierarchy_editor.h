@@ -6,11 +6,12 @@
 #include "./abstract_data_types.h"
 
 /*
- * demoName == NULL opens the full scene editor (create/delete shapes and lights).
- * For an animated demo, pass its name: the window becomes the joint motion panel,
- * which only selects and moves/rotates/scales existing joints.
+ * Scene Editor window: scene buttons, shape/light creation, hierarchy tree and
+ * MOVE/ROTATE/SCALE. demoName is the name of an animated demo (its first joint
+ * starts selected in ROTATE mode) or NULL for the editor and mesh scenes.
  */
 int HierarchyEditorInitialize(SDL_Window* mainWindow, ComponentNode* root, const char* demoName);
+void HierarchyEditorSetScene(ComponentNode* root, const char* demoName);
 void HierarchyEditorDestroy(void);
 int HierarchyEditorHandleEvent(const SDL_Event* event);
 void HierarchyEditorRender(void);

@@ -4,5 +4,6 @@
 #include "./constants.h"
 
 int setup(const char* meshPath, SceneDemoMode sceneMode);
+int ReplaceScene(SceneDemoMode sceneMode);
 
 #endif

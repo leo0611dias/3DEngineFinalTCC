@@ -183,3 +183,25 @@ int setup(const char* meshPath, SceneDemoMode sceneMode) {
     }
     return TRUE;
 }
+
+/* Swaps the running scene for a procedural one (the 7 demos or the editor scene) without restarting. */
+int ReplaceScene(SceneDemoMode sceneMode) {
+    if(!IsProceduralScene(sceneMode)) {
+        return FALSE;
+    }
+
+    ComponentNode* nextRoot = BuildProceduralScene(sceneMode);
+    if(nextRoot == NULL) {
+        return FALSE;
+    }
+    if(!AddDefaultSceneLight(nextRoot)) {
+        fprintf(stderr, "WARNING, default scene light was not allocated\n");
+    }
+
+    ComponentNode* previousRoot = my_scene_root;
+    my_scene_root = nextRoot;
+    sceneDemoMode = sceneMode;
+    sceneElapsedTime = 0.0F;
+    DestroyComponentTree(previousRoot, TRUE);
+    return TRUE;
+}

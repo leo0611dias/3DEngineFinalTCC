@@ -6,6 +6,7 @@
 
 #include "./abstract_data_types.h"
 #include "./constants.h"
+#include "./globals.h"
 #include "./hierarchy_editor.h"
 #include "./scene_editing.h"
 #include "./scene_lighting.h"
@@ -14,19 +15,23 @@
 #include "./ui_text.h"
 
 #define EDITOR_WIDTH 500
-#define EDITOR_HEIGHT 790
-#define CREATE_SHAPE_TOP 58
-#define CREATE_LIGHT_TOP 96
-#define TREE_TOP 138
-#define TREE_HEIGHT 250
+#define EDITOR_HEIGHT 832
+#define SCENE_BAR_TOP 58
+#define SCENE_BUTTON_HEIGHT 26
+#define SCENE_BUTTONS_PER_ROW 4
+#define CREATE_SHAPE_TOP 122
+#define CREATE_LIGHT_TOP 158
+#define TREE_TOP 196
+#define TREE_HEIGHT 236
 #define TREE_ROW_HEIGHT 24
 #define TREE_INDENT 18
 #define MAX_TREE_ROWS 512
-#define MODE_BUTTON_TOP 446
-#define AXIS_ROW_TOP 484
+#define INSPECTOR_TOP 442
+#define MODE_BUTTON_TOP 490
+#define AXIS_ROW_TOP 528
 #define AXIS_ROW_SPACING 38
-#define COMPONENT_PANEL_TOP 604
-#define BOTTOM_BUTTON_TOP 748
+#define COMPONENT_PANEL_TOP 648
+#define BOTTOM_BUTTON_TOP 790
 #define EDITOR_MOVE_STEP 0.10F
 #define EDITOR_ROTATION_STEP (PI / 36.0F)
 #define EDITOR_SCALE_STEP 0.05F
@@ -310,18 +315,24 @@ static void DrawHeader(void) {
         editor.renderer,
         16,
         12,
-        editor.demoName != NULL ? editor.demoName : "SCENE EDITOR",
+        "SCENE EDITOR",
         2,
         Color(241, 243, 245, 255)
     );
 
-    const char* keyboardTarget =
-        (SDL_GetModState() & KMOD_SHIFT) != 0 ? "WASD SELECTED" : "WASD ROOT";
+    char subtitle[96];
+    snprintf(
+        subtitle,
+        sizeof(subtitle),
+        "%s   %s   F2-F9 CENAS",
+        editor.demoName != NULL ? editor.demoName : "EDITOR",
+        (SDL_GetModState() & KMOD_SHIFT) != 0 ? "WASD SELECTED" : "WASD ROOT"
+    );
     UIDrawText(
         editor.renderer,
         16,
         36,
-        keyboardTarget,
+        subtitle,
         1,
         Color(74, 192, 207, 255)
     );
@@ -345,43 +356,42 @@ static void DrawHeader(void) {
     );
 }
 
-/* Animated demos replace the creation toolbar: their figures are fixed, only the joints move. */
-static void DrawMotionPanelHeader(void) {
-    UIDrawText(editor.renderer, 12, CREATE_SHAPE_TOP + 2, "QUADRO DE MOVIMENTO", 2, Color(74, 192, 207, 255));
-    UIDrawText(
-        editor.renderer,
-        12,
-        CREATE_SHAPE_TOP + 24,
-        "SELECIONE UMA JUNTA NA ARVORE E USE MOVE  ROTATE  SCALE",
-        1,
-        Color(206, 211, 216, 255)
-    );
-    UIDrawText(
-        editor.renderer,
-        12,
-        CREATE_SHAPE_TOP + 38,
-        "OS FILHOS DA JUNTA HERDAM O MOVIMENTO PELA HIERARQUIA",
-        1,
-        Color(206, 211, 216, 255)
-    );
-    SDL_Rect legend = {12, CREATE_SHAPE_TOP + 54, 8, 8};
-    FillRectangle(legend, Color(236, 120, 60, 255));
-    UIDrawText(
-        editor.renderer,
-        26,
-        CREATE_SHAPE_TOP + 55,
-        "JUNTA ANIMADA   SHIFT+WASD MOVE A JUNTA   TECLA 7 QUADRO NA CENA",
-        1,
-        Color(153, 160, 168, 255)
-    );
+/* Scenes reachable from the editor without restarting the program (same order as F2-F9). */
+static const struct {
+    SceneDemoMode mode;
+    const char* label;
+} SCENE_BUTTONS[] = {
+    {SCENE_DEMO_HUMANOID, "HUMANOID"},
+    {SCENE_DEMO_ARM, "ARM"},
+    {SCENE_DEMO_EXCAVATOR, "EXCAVATOR"},
+    {SCENE_DEMO_TURBINE, "TURBINE"},
+    {SCENE_DEMO_PLANETARY, "PLANETS"},
+    {SCENE_DEMO_FERRIS_WHEEL, "FERRIS"},
+    {SCENE_DEMO_ROBOT_HAND, "HAND"},
+    {SCENE_DEMO_EDITOR, "EDITOR"}
+};
+
+#define SCENE_BUTTON_COUNT ((int)(sizeof(SCENE_BUTTONS) / sizeof(SCENE_BUTTONS[0])))
+
+static SDL_Rect SceneButtonRectangle(int index) {
+    int column = index % SCENE_BUTTONS_PER_ROW;
+    int row = index / SCENE_BUTTONS_PER_ROW;
+    SDL_Rect rectangle = {
+        12 + column * 120,
+        SCENE_BAR_TOP + row * (SCENE_BUTTON_HEIGHT + 4),
+        116,
+        SCENE_BUTTON_HEIGHT
+    };
+    return rectangle;
+}
+
+static void DrawSceneBar(void) {
+    for(int index = 0; index < SCENE_BUTTON_COUNT; index++) {
+        DrawButton(SceneButtonRectangle(index), SCENE_BUTTONS[index].label, SCENE_BUTTONS[index].mode == sceneDemoMode);
+    }
 }
 
 static void DrawCreationToolbar(void) {
-    if(editor.demoName != NULL) {
-        DrawMotionPanelHeader();
-        return;
-    }
-
     static const char* shapeLabels[4] = {"SQUARE", "RECT", "SPHERE", "POLYGON"};
     for(int index = 0; index < 4; index++) {
         DrawButton(ShapeButtonRectangle(index), shapeLabels[index], FALSE);
@@ -587,13 +597,16 @@ static void DrawLightComponentInspector(void) {
 }
 
 static void DrawInspector(void) {
-    SDL_Rect divider = {8, 398, EDITOR_WIDTH - 16, 1};
+    SDL_Rect divider = {8, INSPECTOR_TOP, EDITOR_WIDTH - 16, 1};
     FillRectangle(divider, Color(62, 67, 74, 255));
-    UIDrawText(editor.renderer, 12, 406, "SELECTED", 1, Color(135, 143, 152, 255));
+    UIDrawText(editor.renderer, 12, INSPECTOR_TOP + 8, "SELECTED", 1, Color(135, 143, 152, 255));
+    if(editor.selected != NULL && editor.selected->animationRole != COMPONENT_ROLE_NONE) {
+        UIDrawText(editor.renderer, 72, INSPECTOR_TOP + 8, "JUNTA ANIMADA", 1, Color(236, 120, 60, 255));
+    }
     UIDrawText(
         editor.renderer,
         12,
-        420,
+        INSPECTOR_TOP + 22,
         editor.selected != NULL ? editor.selected->name : "NONE",
         2,
         Color(242, 244, 246, 255)
@@ -714,7 +727,7 @@ static void AddLightToSelection(LightType type) {
 }
 
 static void DeleteSelectedNode(void) {
-    if(editor.selected == NULL || editor.selected == editor.root || editor.demoName != NULL) {
+    if(editor.selected == NULL || editor.selected == editor.root) {
         return;
     }
 
@@ -791,25 +804,31 @@ static void HandleEditorClick(int x, int y) {
         SHAPE_TYPE_SPHERE,
         SHAPE_TYPE_POLYGON
     };
-    if(editor.demoName == NULL) {
-        for(int index = 0; index < 4; index++) {
-            if(PointInside(x, y, ShapeButtonRectangle(index))) {
-                AddShapeToSelection(shapeTypes[index]);
-                return;
-            }
-        }
-        if(PointInside(x, y, DirectionalLightButtonRectangle())) {
-            AddLightToSelection(LIGHT_TYPE_DIRECTIONAL);
+    /* The scene is swapped by the main loop, after event handling, so the tree is not freed here. */
+    for(int index = 0; index < SCENE_BUTTON_COUNT; index++) {
+        if(PointInside(x, y, SceneButtonRectangle(index))) {
+            requestedSceneMode = (int)SCENE_BUTTONS[index].mode;
             return;
         }
-        if(PointInside(x, y, PointLightButtonRectangle())) {
-            AddLightToSelection(LIGHT_TYPE_POINT);
+    }
+
+    for(int index = 0; index < 4; index++) {
+        if(PointInside(x, y, ShapeButtonRectangle(index))) {
+            AddShapeToSelection(shapeTypes[index]);
             return;
         }
-        if(PointInside(x, y, DeleteNodeButtonRectangle())) {
-            DeleteSelectedNode();
-            return;
-        }
+    }
+    if(PointInside(x, y, DirectionalLightButtonRectangle())) {
+        AddLightToSelection(LIGHT_TYPE_DIRECTIONAL);
+        return;
+    }
+    if(PointInside(x, y, PointLightButtonRectangle())) {
+        AddLightToSelection(LIGHT_TYPE_POINT);
+        return;
+    }
+    if(PointInside(x, y, DeleteNodeButtonRectangle())) {
+        DeleteSelectedNode();
+        return;
     }
 
     for(int index = 0; index < editor.rowCount; index++) {
@@ -943,27 +962,33 @@ static ComponentNode* FindFirstAnimatedNode(ComponentNode* node) {
     return NULL;
 }
 
+static void BindScene(ComponentNode* root, const char* demoName) {
+    editor.root = root;
+    editor.demoName = demoName;
+    editor.selected = root;
+    editor.mode = EDITOR_MODE_MOVE;
+    editor.animationPaused = FALSE;
+    editor.treeScroll = 0;
+    /* In an animated demo the first joint starts selected, ready to be rotated. */
+    if(demoName != NULL && FindFirstAnimatedNode(root) != NULL) {
+        editor.selected = FindFirstAnimatedNode(root);
+        editor.mode = EDITOR_MODE_ROTATE;
+    }
+}
+
 int HierarchyEditorInitialize(SDL_Window* mainWindow, ComponentNode* root, const char* demoName) {
     if(mainWindow == NULL || root == NULL) {
         return FALSE;
     }
 
     memset(&editor, 0, sizeof(editor));
-    editor.root = root;
-    editor.demoName = demoName;
-    editor.selected = root;
-    editor.mode = EDITOR_MODE_MOVE;
-    /* In the motion panel the first animated joint starts selected, ready to be rotated. */
-    if(demoName != NULL && FindFirstAnimatedNode(root) != NULL) {
-        editor.selected = FindFirstAnimatedNode(root);
-        editor.mode = EDITOR_MODE_ROTATE;
-    }
+    BindScene(root, demoName);
     editor.visible = TRUE;
     editor.mouseX = -1;
     editor.mouseY = -1;
 
     editor.window = SDL_CreateWindow(
-        demoName != NULL ? "3D Engine - Quadro de Movimento" : "3D Engine - Scene Editor",
+        "3D Engine - Scene Editor",
         SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,
         EDITOR_WIDTH,
@@ -990,6 +1015,15 @@ int HierarchyEditorInitialize(SDL_Window* mainWindow, ComponentNode* root, const
     SDL_RaiseWindow(mainWindow);
     fprintf(stderr, "Scene editor initialized (%d nodes)\n", editor.rowCount);
     return TRUE;
+}
+
+void HierarchyEditorSetScene(ComponentNode* root, const char* demoName) {
+    if(editor.window == NULL || root == NULL) {
+        return;
+    }
+
+    BindScene(root, demoName);
+    RebuildTreeRows();
 }
 
 void HierarchyEditorDestroy(void) {
@@ -1058,6 +1092,7 @@ void HierarchyEditorRender(void) {
     SetDrawColor(Color(23, 25, 28, 255));
     SDL_RenderClear(editor.renderer);
     DrawHeader();
+    DrawSceneBar();
     DrawCreationToolbar();
     DrawTree();
     DrawInspector();

@@ -47,7 +47,8 @@ static void PrintUsage(const char* programName) {
     printf("  --no-editor                  Do not open the object hierarchy window\n");
     printf("  --no-motion-panel            Hide the joint motion panel of the animated demos\n");
     printf("  --help, -h                   Show this help\n");
-    printf("\nWithout a mesh path or scene option, ./assets/monkey.stl is loaded.\n");
+    printf("\nWithout any argument (double click), the humanoid demo opens with the hierarchy links.\n");
+    printf("Inside the program, the editor scene buttons or F2-F9 switch between the scenes.\n");
     printf("\nExamples:\n");
     printf("  %s ./assets/monkey.stl\n", programName);
     printf("  %s --humanoid-demo --show-hierarchy\n", programName);
@@ -228,6 +229,16 @@ static void ShutdownEngine(void) {
     my_renderer = NULL;
 }
 
+static void SwitchScene(SceneDemoMode sceneMode, int motionPanelAllowed) {
+    if(sceneMode == sceneDemoMode || !ReplaceScene(sceneMode)) {
+        return;
+    }
+
+    const SceneDescriptor* animatedScene = FindAnimatedScene(sceneMode);
+    showMotionPanel = motionPanelAllowed && animatedScene != NULL;
+    HierarchyEditorSetScene(my_scene_root, animatedScene != NULL ? animatedScene->displayName : NULL);
+}
+
 int main(int argc, char* argv[]) {
     ProgramOptions options = DefaultProgramOptions();
     ArgumentParseResult parseResult = ParseArguments(argc, argv, &options);
@@ -239,6 +250,10 @@ int main(int argc, char* argv[]) {
     if(parseResult == ARGUMENTS_INVALID) {
         PrintUsage(argv[0]);
         return EXIT_FAILURE;
+    }
+    if(argc == 1) {
+        options.sceneMode = SCENE_DEMO_HUMANOID;
+        options.showHierarchy = TRUE;
     }
 
     ApplyProgramOptions(&options);
@@ -273,6 +288,10 @@ int main(int argc, char* argv[]) {
 
     while(game_is_running) {
         process_input();
+        if(requestedSceneMode >= 0) {
+            SwitchScene((SceneDemoMode)requestedSceneMode, options.showMotionPanel);
+            requestedSceneMode = -1;
+        }
         update();
         render();
         HierarchyEditorRender();

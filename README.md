@@ -4,6 +4,8 @@ Engine 3D em C, com renderização inteiramente em software sobre SDL2, desenvol
 
 ![Humanoide animado com o quadro de movimento na cena 3D e o Scene Editor ao lado](docs/imagens/demo_humanoide.png)
 
+**Para abrir:** depois de compilar, dê um duplo clique em `Windows/engine3d.exe`. O humanoide abre já com o quadro de movimento e o Scene Editor; os botões de cena do editor (ou as teclas F2 a F9) trocam para as outras figuras sem fechar o programa.
+
 ## Sumário
 
 - [O que a engine faz](#o-que-a-engine-faz)
@@ -27,52 +29,52 @@ Engine 3D em C, com renderização inteiramente em software sobre SDL2, desenvol
 - **Animação sem acúmulo de erro**: a cada quadro a pose é recomposta a partir da pose base, da animação da cena e do ajuste manual feito no editor.
 - **Iluminação** direcional e pontual (Gouraud, com especular Blinn-Phong), **texturas BMP** com amostragem bilinear e interpolação com correção de perspectiva.
 - **7 cenas animadas**, uma cena vazia para edição e importação de modelos **STL** (ASCII e binário).
-- **Scene Editor** em uma segunda janela SDL2 e **quadros de movimento** que mostram cada junta se movendo.
+- **Scene Editor** em uma segunda janela SDL2, presente em todas as cenas, com botões para trocar de cena sem reiniciar, e **quadro de movimento** que mostra cada junta se movendo.
 - **Métricas** de cada etapa em CSV, capturas automáticas e **testes automatizados**.
 
 ## As 7 cenas animadas
 
-Em todas as cenas o Scene Editor abre ao lado no modo **Quadro de Movimento**, e a opção `--show-hierarchy` desenha as ligações pai-filho (linhas amarelas).
+Em todas as cenas o quadro de movimento aparece na janela 3D e o Scene Editor abre ao lado, com a primeira junta animada já selecionada no modo ROTATE. A opção `--show-hierarchy` (ligada por padrão no duplo clique) desenha as ligações pai-filho em amarelo. Para trocar de cena, use os botões do editor ou as teclas indicadas.
 
 ### Humanoide
 
-`--humanoid-demo` · 15 nós, profundidade 5. Tronco, cabeça, braços (braço → antebraço → mão) e pernas (coxa → canela → pé) em ciclo de caminhada.
+`--humanoid-demo` · botão HUMANOID ou F2 · 15 nós, profundidade 5. Tronco, cabeça, braços (braço → antebraço → mão) e pernas (coxa → canela → pé) em ciclo de caminhada.
 
 ![Humanoide](docs/imagens/demo_humanoide.png)
 
 ### Braço mecânico
 
-`--arm-demo` · 7 nós, profundidade 6. Base, braço, antebraço, punho e duas garras que abrem e fecham.
+`--arm-demo` · botão ARM ou F3 · 7 nós, profundidade 6. Base, braço, antebraço, punho e duas garras que abrem e fecham.
 
 ![Braço mecânico](docs/imagens/demo_braco_mecanico.png)
 
 ### Escavadeira
 
-`--excavator-demo` · 10 nós, profundidade 6. A torre gira sobre a esteira e leva junto lança, braço e caçamba.
+`--excavator-demo` · botão EXCAVATOR ou F4 · 10 nós, profundidade 6. A torre gira sobre a esteira e leva junto lança, braço e caçamba.
 
 ![Escavadeira](docs/imagens/demo_escavadeira.png)
 
 ### Turbina eólica
 
-`--turbine-demo` · 8 nós, profundidade 5. A nacele oscila e o rotor gira as três pás, que são filhas do rotor.
+`--turbine-demo` · botão TURBINE ou F5 · 8 nós, profundidade 5. A nacele oscila e o rotor gira as três pás, que são filhas do rotor.
 
 ![Turbina eólica](docs/imagens/demo_turbina_eolica.png)
 
 ### Sistema planetário
 
-`--planetary-demo` · 11 nós, profundidade 6. Nós vazios funcionam como pivôs de órbita: a Lua orbita a Terra, que orbita o Sol.
+`--planetary-demo` · botão PLANETS ou F6 · 11 nós, profundidade 6. Nós vazios funcionam como pivôs de órbita: a Lua orbita a Terra, que orbita o Sol.
 
 ![Sistema planetário](docs/imagens/demo_sistema_planetario.png)
 
 ### Roda-gigante
 
-`--ferris-wheel-demo` · 33 nós, profundidade 4. A roda gira e cada cabine compensa a rotação herdada para continuar na vertical.
+`--ferris-wheel-demo` · botão FERRIS ou F7 · 33 nós, profundidade 4. A roda gira e cada cabine compensa a rotação herdada para continuar na vertical.
 
 ![Roda-gigante](docs/imagens/demo_roda_gigante.png)
 
 ### Mão robótica
 
-`--robot-hand-demo` · 18 nós, profundidade 6. Punho, palma e cinco dedos com três falanges cada, fechando em ondas.
+`--robot-hand-demo` · botão HAND ou F8 · 18 nós, profundidade 6. Punho, palma e cinco dedos com três falanges cada, fechando em ondas.
 
 ![Mão robótica](docs/imagens/demo_mao_robotica.png)
 
@@ -83,11 +85,17 @@ As sete cenas animadas mostram o movimento das juntas em dois lugares:
 | Onde | O que mostra |
 |---|---|
 | **Janela 3D** (canto superior esquerdo) | Cada junta animada com a rotação atual em X, Y e Z, em graus, em relação à pose base, e uma barra do eixo que mais se move. A junta selecionada no editor fica destacada. Tecla `7` mostra ou oculta; `--no-motion-panel` inicia oculto. |
-| **Janela do editor** (modo Quadro de Movimento) | Árvore da hierarquia, com as juntas animadas marcadas em laranja, e os controles MOVE / ROTATE / SCALE da junta selecionada. Os filhos herdam o movimento. Nessas cenas o editor não cria nem apaga figuras. |
+| **Scene Editor** (janela ao lado) | Árvore da hierarquia, com as juntas animadas marcadas em laranja (e a etiqueta JUNTA ANIMADA quando selecionadas), e os controles MOVE / ROTATE / SCALE da junta selecionada. Os filhos herdam o movimento. |
 
 ## Scene Editor
 
-`--editor-scene` abre uma cena vazia. Pelo editor é possível criar formas (quadrado, retângulo, esfera e polígono), adicionar luzes direcionais e pontuais, selecionar nós na árvore, mover, girar e escalar, aplicar ou remover texturas do catálogo e apagar subárvores. Cada forma nova é criada como filha do nó selecionado.
+O Scene Editor abre ao lado da janela 3D em todas as cenas. Ele tem:
+
+- **Botões de cena** (HUMANOID, ARM, EXCAVATOR, TURBINE, PLANETS, FERRIS, HAND e EDITOR): trocam a cena sem fechar o programa. As teclas F2 a F9 fazem o mesmo.
+- **Criação**: formas (quadrado, retângulo, esfera e polígono) e luzes direcionais e pontuais. Cada item novo vira filho do nó selecionado; criado sobre uma junta de uma cena animada, ele acompanha o movimento dela.
+- **Árvore e inspetor**: seleção de nós, MOVE / ROTATE / SCALE, aplicação ou remoção de texturas do catálogo e remoção de subárvores (a raiz é protegida).
+
+O botão EDITOR (ou `--editor-scene`) abre uma cena vazia para montar do zero:
 
 ![Scene Editor com formas encadeadas, texturas e uma luz pontual](docs/imagens/editor_cena.png)
 
@@ -122,10 +130,12 @@ Depois, dentro da pasta do projeto:
 ```bash
 cd Windows
 make build
-./engine3d.exe --robot-hand-demo --show-hierarchy
+./engine3d.exe
 ```
 
-Também é possível compilar pelo PowerShell com `./build.ps1 --humanoid-demo`, desde que o GCC do MSYS2 esteja no PATH.
+O `make build` também copia a `SDL2.dll` para a pasta `Windows/`. A partir daí basta **dar um duplo clique em `engine3d.exe`** pelo Explorador de Arquivos: abre o humanoide com o quadro de movimento, as ligações pai-filho e o Scene Editor, e os botões de cena levam às outras figuras.
+
+Para abrir direto uma cena específica, passe a opção dela, por exemplo `./engine3d.exe --robot-hand-demo --show-hierarchy`. Também é possível compilar pelo PowerShell com `./build.ps1`, desde que o GCC do MSYS2 esteja no PATH.
 
 ### Linux
 
@@ -138,14 +148,13 @@ chmod +x build.sh
 
 ### Versão portátil
 
-Para rodar sem compilador, mantenha juntos `engine3d.exe`, `SDL2.dll` e a pasta `assets/`.
-
-Sem argumentos, o programa abre `assets/monkey.stl`.
+Para rodar sem compilador, mantenha juntos `engine3d.exe`, `SDL2.dll` e a pasta `assets/`, e dê um duplo clique no `engine3d.exe`.
 
 ## Opções de linha de comando
 
 | Opção | Efeito |
 |---|---|
+| *(nenhuma)* | Abre o humanoide com as ligações pai-filho (o mesmo que o duplo clique) |
 | `caminho.stl` | Abre um modelo STL |
 | `--editor-scene` | Cena vazia para o Scene Editor |
 | `--hierarchy-demo` | Clona o modelo carregado como dois filhos |
@@ -171,6 +180,8 @@ Sem argumentos, o programa abre `assets/monkey.stl`.
 | `Home` | Seleciona a raiz |
 | `Delete` | Apaga a subárvore selecionada (só no Scene Editor) |
 | `F1` | Mostra ou oculta a janela do editor |
+| `F2` a `F8` | Humanoide, braço, escavadeira, turbina, sistema planetário, roda-gigante e mão robótica |
+| `F9` | Cena vazia do Scene Editor |
 | `1` / `2` / `3` / `4` | Normais / centros dos triângulos / wireframe / sombreamento flat |
 | `5` | Alterna o modo de renderização (sombreado, sem luz, wireframe, vértices) |
 | `6` | Ligações pai-filho |
@@ -246,7 +257,7 @@ cd Windows   # ou: cd Linux
 make test
 ```
 
-São 55 verificações em `tests/test_engine.c`: ordem das transformações, passada da hierarquia, operações da árvore (incluindo recusa de ciclos), matriz normal, recorte no plano near, rasterizador sem furos nem sobreposição, importação STL e o movimento das juntas das 7 cenas. A saída esperada termina com `0 falhas`.
+São 64 verificações em `tests/test_engine.c`: ordem das transformações, passada da hierarquia, operações da árvore (incluindo recusa de ciclos), matriz normal, recorte no plano near, rasterizador sem furos nem sobreposição, importação STL, o movimento das juntas das 7 cenas e a troca de cena em tempo de execução. A saída esperada termina com `0 falhas`.
 
 ## Estrutura de pastas
 

@@ -10,7 +10,30 @@ static void AdvanceRenderMode(void) {
     renderMode = (RenderMode)nextMode;
 }
 
+/* F2-F8 open the seven animated demos, F9 the empty editor scene. */
+static int SceneForFunctionKey(SDL_Keycode key) {
+    switch(key) {
+        case SDLK_F2: return SCENE_DEMO_HUMANOID;
+        case SDLK_F3: return SCENE_DEMO_ARM;
+        case SDLK_F4: return SCENE_DEMO_EXCAVATOR;
+        case SDLK_F5: return SCENE_DEMO_TURBINE;
+        case SDLK_F6: return SCENE_DEMO_PLANETARY;
+        case SDLK_F7: return SCENE_DEMO_FERRIS_WHEEL;
+        case SDLK_F8: return SCENE_DEMO_ROBOT_HAND;
+        case SDLK_F9: return SCENE_DEMO_EDITOR;
+        default: return -1;
+    }
+}
+
 static void HandleKeyDown(SDL_Keycode key, SDL_Keymod modifiers, int isRepeated) {
+    int scene = SceneForFunctionKey(key);
+    if(scene >= 0) {
+        if(!isRepeated) {
+            requestedSceneMode = scene;
+        }
+        return;
+    }
+
     switch(key) {
         case SDLK_ESCAPE:
             game_is_running = FALSE;

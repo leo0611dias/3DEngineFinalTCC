@@ -13,6 +13,7 @@ int game_is_running = FALSE;
 ComponentNode* my_scene_root = NULL;
 SceneDemoMode sceneDemoMode = SCENE_DEMO_MESH;
 float sceneElapsedTime = 0.0F;
+int requestedSceneMode = -1;
 
 Matrix4 projectionMatrix = {{{0}}};
 Vector4 vector4Null = {0};

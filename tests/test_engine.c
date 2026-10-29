@@ -14,6 +14,7 @@
 #include "import_mesh.h"
 #include "rasterizer.h"
 #include "scene_registry.h"
+#include "setup.h"
 
 #define TEST_PI 3.14159265358979323846F
 #define TEST_EPSILON 0.0001F
@@ -444,6 +445,38 @@ static void TestAnimatedDemos(void) {
     }
 }
 
+static void TestSceneSwitching(void) {
+    static const struct {
+        SceneDemoMode mode;
+        int nodesWithLight;
+    } scenes[] = {
+        {SCENE_DEMO_HUMANOID, 16},
+        {SCENE_DEMO_ARM, 8},
+        {SCENE_DEMO_EXCAVATOR, 11},
+        {SCENE_DEMO_TURBINE, 9},
+        {SCENE_DEMO_PLANETARY, 12},
+        {SCENE_DEMO_FERRIS_WHEEL, 34},
+        {SCENE_DEMO_ROBOT_HAND, 19},
+        {SCENE_DEMO_EDITOR, 2}
+    };
+
+    my_scene_root = NULL;
+    for(size_t index = 0; index < sizeof(scenes) / sizeof(scenes[0]); index++) {
+        char message[128];
+        snprintf(message, sizeof(message), "troca para a cena %d deve montar %d nos (com a luz)",
+            (int)scenes[index].mode, scenes[index].nodesWithLight);
+        CHECK(ReplaceScene(scenes[index].mode) && sceneDemoMode == scenes[index].mode &&
+              CountComponentNodes(my_scene_root) == scenes[index].nodesWithLight, message);
+    }
+
+    ComponentNode* current = my_scene_root;
+    CHECK(!ReplaceScene(SCENE_DEMO_MESH) && my_scene_root == current,
+        "cena de malha STL nao e trocada em tempo de execucao e a cena atual continua valida");
+
+    DestroyComponentTree(my_scene_root, TRUE);
+    my_scene_root = NULL;
+}
+
 int main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
@@ -457,6 +490,7 @@ int main(int argc, char* argv[]) {
     TestRasterizerWatertight();
     TestStlImport();
     TestAnimatedDemos();
+    TestSceneSwitching();
 
     printf("%d verificacoes, %d falhas\n", checksRun, checksFailed);
     return checksFailed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
