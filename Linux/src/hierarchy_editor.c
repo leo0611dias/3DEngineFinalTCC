@@ -52,8 +52,10 @@ typedef struct editorTreeRow {
 
 typedef struct hierarchyEditorState {
     SDL_Window* window;
+    SDL_Window* mainWindow;
     SDL_Renderer* renderer;
     Uint32 windowId;
+    int positioned;
     ComponentNode* root;
     ComponentNode* selected;
     EditorTransformMode mode;
@@ -976,14 +978,20 @@ static void BindScene(ComponentNode* root, const char* demoName) {
     }
 }
 
-int HierarchyEditorInitialize(SDL_Window* mainWindow, ComponentNode* root, const char* demoName) {
+int HierarchyEditorInitialize(
+    SDL_Window* mainWindow,
+    ComponentNode* root,
+    const char* demoName,
+    int startVisible
+) {
     if(mainWindow == NULL || root == NULL) {
         return FALSE;
     }
 
     memset(&editor, 0, sizeof(editor));
     BindScene(root, demoName);
-    editor.visible = TRUE;
+    editor.mainWindow = mainWindow;
+    editor.visible = startVisible;
     editor.mouseX = -1;
     editor.mouseY = -1;
 
@@ -993,7 +1001,7 @@ int HierarchyEditorInitialize(SDL_Window* mainWindow, ComponentNode* root, const
         SDL_WINDOWPOS_CENTERED,
         EDITOR_WIDTH,
         EDITOR_HEIGHT,
-        SDL_WINDOW_SHOWN
+        startVisible ? SDL_WINDOW_SHOWN : SDL_WINDOW_HIDDEN
     );
     if(editor.window == NULL) {
         fprintf(stderr, "ERROR, could not create hierarchy editor window: %s\n", SDL_GetError());
@@ -1010,7 +1018,11 @@ int HierarchyEditorInitialize(SDL_Window* mainWindow, ComponentNode* root, const
 
     SDL_SetRenderDrawBlendMode(editor.renderer, SDL_BLENDMODE_BLEND);
     editor.windowId = SDL_GetWindowID(editor.window);
-    PositionEditorWindow(mainWindow);
+    /* A hidden editor is placed beside the 3D window only when it is first shown. */
+    if(startVisible) {
+        PositionEditorWindow(mainWindow);
+        editor.positioned = TRUE;
+    }
     RebuildTreeRows();
     SDL_RaiseWindow(mainWindow);
     fprintf(stderr, "Scene editor initialized (%d nodes)\n", editor.rowCount);
@@ -1099,19 +1111,32 @@ void HierarchyEditorRender(void) {
     SDL_RenderPresent(editor.renderer);
 }
 
-void HierarchyEditorToggle(void) {
-    if(editor.window == NULL) {
+void HierarchyEditorSetVisible(int visible) {
+    if(editor.window == NULL || visible == editor.visible) {
         return;
     }
 
-    if(editor.visible) {
+    if(!visible) {
         SDL_HideWindow(editor.window);
         editor.visible = FALSE;
-    } else {
-        SDL_ShowWindow(editor.window);
-        SDL_RaiseWindow(editor.window);
-        editor.visible = TRUE;
+        return;
     }
+
+    if(!editor.positioned) {
+        PositionEditorWindow(editor.mainWindow);
+        editor.positioned = TRUE;
+    }
+    SDL_ShowWindow(editor.window);
+    SDL_RaiseWindow(editor.window);
+    editor.visible = TRUE;
+}
+
+int HierarchyEditorIsVisible(void) {
+    return editor.window != NULL && editor.visible;
+}
+
+void HierarchyEditorToggle(void) {
+    HierarchyEditorSetVisible(!editor.visible);
 }
 
 void HierarchyEditorSelectRelative(int direction) {

@@ -157,7 +157,7 @@ static void RenderHierarchyLink(ComponentNode* parent, ComponentNode* child, voi
 
 static void RenderSelectedComponent(void) {
     ComponentNode* selected = HierarchyEditorGetSelectedNode();
-    if(selected == NULL) {
+    if(selected == NULL || !HierarchyEditorIsVisible()) {
         return;
     }
 

@@ -6,6 +6,7 @@
 - **Botões de cena** no editor (HUMANOID, ARM, EXCAVATOR, TURBINE, PLANETS, FERRIS, HAND, EDITOR) e teclas **F2 a F9** trocam de cena sem reiniciar (`ReplaceScene`, em `setup.c`). A troca acontece no laço principal, depois do tratamento de eventos, para a árvore antiga não ser liberada enquanto o editor ainda a percorre.
 - **Duplo clique**: sem argumentos o programa abre o humanoide com as ligações pai-filho, o quadro de movimento e o Scene Editor. O `make build` copia a `SDL2.dll` para `Windows/`, então o `engine3d.exe` abre direto pelo Explorador de Arquivos.
 - Testes: 64 verificações, incluindo a troca entre as 8 cenas.
+- **Modelos STL sem o editor**: um STL aberto sozinho não tem movimento nem hierarquia, então o Scene Editor começa oculto (e a cruz de seleção some da janela 3D). `F1` mostra o editor; ao trocar para uma cena pelos botões ou F2 a F9 ele aparece automaticamente.
 
 ## Documentação
 

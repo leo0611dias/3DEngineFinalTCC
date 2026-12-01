@@ -89,7 +89,7 @@ As sete cenas animadas mostram o movimento das juntas em dois lugares:
 
 ## Scene Editor
 
-O Scene Editor abre ao lado da janela 3D em todas as cenas. Ele tem:
+O Scene Editor abre ao lado da janela 3D nas 7 cenas animadas e na cena do editor. Nos modelos STL ele começa oculto e aparece com `F1`. Ele tem:
 
 - **Botões de cena** (HUMANOID, ARM, EXCAVATOR, TURBINE, PLANETS, FERRIS, HAND e EDITOR): trocam a cena sem fechar o programa. As teclas F2 a F9 fazem o mesmo.
 - **Criação**: formas (quadrado, retângulo, esfera e polígono) e luzes direcionais e pontuais. Cada item novo vira filho do nó selecionado; criado sobre uma junta de uma cena animada, ele acompanha o movimento dela.
@@ -101,13 +101,13 @@ O botão EDITOR (ou `--editor-scene`) abre uma cena vazia para montar do zero:
 
 ## Importação de modelos STL
 
-Qualquer arquivo `.stl` (ASCII ou binário) pode ser aberto passando o caminho como argumento. As normais dos vértices são calculadas agrupando posições iguais com uma tabela hash espacial; faces com mais de 80° entre si mantêm a aresta viva, então superfícies curvas ficam suaves e quinas (como as de um cubo) continuam retas.
+Qualquer arquivo `.stl` (ASCII ou binário) pode ser aberto passando o caminho como argumento. Como o modelo não tem movimento nem hierarquia, abre só a janela 3D; `F1` mostra o Scene Editor (para aplicar texturas, por exemplo) e os botões de cena ou F2 a F9 levam às figuras animadas. A pasta `assets` traz 11 modelos: `cone`, `cube1x1`, `estomago`, `intestino`, `monkey`, `pumao`, `rosca`, `rosquinha`, `smoothMonkey`, `sphere` e `sphereIco`. As normais dos vértices são calculadas agrupando posições iguais com uma tabela hash espacial; faces com mais de 80° entre si mantêm a aresta viva, então superfícies curvas ficam suaves e quinas (como as de um cubo) continuam retas.
 
 ```bash
 ./engine3d.exe assets/smoothMonkey.stl
 ```
 
-![Modelo STL importado com o Scene Editor](docs/imagens/modelo_stl.png)
+![Modelo STL importado, só com a janela 3D](docs/imagens/modelo_stl.png)
 
 ## Rasterizador sem furos
 
@@ -155,7 +155,7 @@ Para rodar sem compilador, mantenha juntos `engine3d.exe`, `SDL2.dll` e a pasta 
 | Opção | Efeito |
 |---|---|
 | *(nenhuma)* | Abre o humanoide com as ligações pai-filho (o mesmo que o duplo clique) |
-| `caminho.stl` | Abre um modelo STL |
+| `caminho.stl` | Abre um modelo STL (o Scene Editor começa oculto; `F1` mostra) |
 | `--editor-scene` | Cena vazia para o Scene Editor |
 | `--hierarchy-demo` | Clona o modelo carregado como dois filhos |
 | `--humanoid-demo`, `--arm-demo`, `--excavator-demo`, `--turbine-demo`, `--planetary-demo`, `--ferris-wheel-demo`, `--robot-hand-demo` | Cenas animadas |
@@ -179,7 +179,7 @@ Para rodar sem compilador, mantenha juntos `engine3d.exe`, `SDL2.dll` e a pasta 
 | `Tab` / `Shift+Tab` | Seleciona o próximo / anterior nó |
 | `Home` | Seleciona a raiz |
 | `Delete` | Apaga a subárvore selecionada (só no Scene Editor) |
-| `F1` | Mostra ou oculta a janela do editor |
+| `F1` | Mostra ou oculta o Scene Editor (nos modelos STL ele começa oculto) |
 | `F2` a `F8` | Humanoide, braço, escavadeira, turbina, sistema planetário, roda-gigante e mão robótica |
 | `F9` | Cena vazia do Scene Editor |
 | `1` / `2` / `3` / `4` | Normais / centros dos triângulos / wireframe / sombreamento flat |

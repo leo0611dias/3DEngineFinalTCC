@@ -49,6 +49,7 @@ static void PrintUsage(const char* programName) {
     printf("  --help, -h                   Show this help\n");
     printf("\nWithout any argument (double click), the humanoid demo opens with the hierarchy links.\n");
     printf("Inside the program, the editor scene buttons or F2-F9 switch between the scenes.\n");
+    printf("A plain STL model opens without the Scene Editor; press F1 to show it.\n");
     printf("\nExamples:\n");
     printf("  %s ./assets/monkey.stl\n", programName);
     printf("  %s --humanoid-demo --show-hierarchy\n", programName);
@@ -237,6 +238,7 @@ static void SwitchScene(SceneDemoMode sceneMode, int motionPanelAllowed) {
     const SceneDescriptor* animatedScene = FindAnimatedScene(sceneMode);
     showMotionPanel = motionPanelAllowed && animatedScene != NULL;
     HierarchyEditorSetScene(my_scene_root, animatedScene != NULL ? animatedScene->displayName : NULL);
+    HierarchyEditorSetVisible(TRUE);
 }
 
 int main(int argc, char* argv[]) {
@@ -269,13 +271,15 @@ int main(int argc, char* argv[]) {
     }
     TextureCatalogInitialize("./assets");
 
+    /* A plain STL model has no motion or hierarchy to edit: its editor starts hidden (F1 shows it). */
     const SceneDescriptor* animatedScene = FindAnimatedScene(options.sceneMode);
     if(
         options.showEditor &&
         !HierarchyEditorInitialize(
             my_window,
             my_scene_root,
-            animatedScene != NULL ? animatedScene->displayName : NULL
+            animatedScene != NULL ? animatedScene->displayName : NULL,
+            options.sceneMode != SCENE_DEMO_MESH
         )
     ) {
         ShutdownEngine();
